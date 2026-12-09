@@ -172,7 +172,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                         showSnack(context, 'Demande de remplacement envoyée ✅');
                       }
                       } catch (e) {
-                        if (context.mounted) showSnack(context, 'Erreur: \$e', isError: true);
+                        if (context.mounted) showSnack(context, 'Erreur: $e', isError: true);
                       }
                     },
                     icon: const Icon(Icons.swap_horiz, size: 18),

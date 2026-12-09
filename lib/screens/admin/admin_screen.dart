@@ -946,7 +946,7 @@ class _AdminScreenState extends ConsumerState<AdminScreen> with SingleTickerProv
             ],
           ));
         } catch (e) {
-          if (ctx.mounted) showSnack(ctx, 'Erreur: \$e', isError: true);
+          if (ctx.mounted) showSnack(ctx, 'Erreur: $e', isError: true);
         }
       },
       child: Container(

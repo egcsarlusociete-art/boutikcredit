@@ -235,7 +235,7 @@ class FirestoreService {
     }
     
     if (activeRefs.length < nbFilleuls) {
-      throw Exception('Pas assez de filleuls actifs (\${activeRefs.length}/\$nbFilleuls requis)');
+      throw Exception('Pas assez de filleuls actifs (${activeRefs.length}/$nbFilleuls requis)');
     }
     
     // Supprimer les filleuls et leur bonusHistory

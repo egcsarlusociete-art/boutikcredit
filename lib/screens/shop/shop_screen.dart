@@ -145,7 +145,7 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
                 Row(children: [
                   const Icon(Icons.swap_horiz, color: EgcColors.primary, size: 18),
                   const SizedBox(width: 8),
-                  Expanded(child: Text('Mode modification — Commande #\${orderRef ?? ''}'.substring(0, (orderRef?.length ?? 0) > 10 ? 10 : (orderRef?.length ?? 0)), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: EgcColors.primary))),
+                  Expanded(child: Text('Mode modification — Commande #${(orderRef ?? '').substring(0, (orderRef?.length ?? 0) > 10 ? 10 : (orderRef?.length ?? 0))}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: EgcColors.primary))),
                   GestureDetector(
                     onTap: () async {
                       await snap.data!.remove('modifyOrderId');

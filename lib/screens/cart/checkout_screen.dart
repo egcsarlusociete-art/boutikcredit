@@ -101,9 +101,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         final reste = cat.plafond - totalActif;
         throw Exception(
           'Plafond Catégorie $creditCatId dépassé !\n'
-          'Plafond : \${fmtPrice(cat.plafond)}\n'
-          'Déjà utilisé : \${fmtPrice(totalActif)}\n'
-          'Budget restant : \${fmtPrice(reste < 0 ? 0 : reste)}'
+          'Plafond : ${fmtPrice(cat.plafond)}\n'
+          'Déjà utilisé : ${fmtPrice(totalActif)}\n'
+          'Budget restant : ${fmtPrice(reste < 0 ? 0 : reste)}'
         );
       }
 
@@ -113,10 +113,10 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         final manque = plafondMin - totalCommande;
         throw Exception(
           'Total insuffisant pour la Catégorie $creditCatId.\n'
-          'Votre catégorie exige un total minimum de \${fmtPrice(plafondMin.round())} '
-          '(75% du plafond de \${fmtPrice(cat.plafond)}).\n'
-          'Total actuel : \${fmtPrice(totalCommande.round())}\n'
-          'Il vous manque : \${fmtPrice(manque.round())}\n\n'
+          'Votre catégorie exige un total minimum de ${fmtPrice(plafondMin.round())} '
+          '(75% du plafond de ${fmtPrice(cat.plafond)}).\n'
+          'Total actuel : ${fmtPrice(totalCommande.round())}\n'
+          'Il vous manque : ${fmtPrice(manque.round())}\n\n'
           'Ajoutez des articles ou changez de catégorie.'
         );
       }
@@ -131,7 +131,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         paymentPhone: _payNumC.text,
       );
       ref.read(cartProvider.notifier).clear();
-      if (mounted) context.go('/order-success?id=\$orderId');
+      if (mounted) context.go('/order-success?id=$orderId');
     } catch (e) {
       if (mounted) showSnack(context, e.toString().replaceAll('Exception: ', ''), isError: true);
     } finally {

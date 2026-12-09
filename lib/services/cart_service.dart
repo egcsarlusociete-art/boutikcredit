@@ -9,7 +9,7 @@ class CartService {
   static String get _key {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid != null) _savedUid = uid;
-    return 'egc_cart_\${_savedUid.isNotEmpty ? _savedUid : "guest"}';
+    return 'egc_cart_${_savedUid.isNotEmpty ? _savedUid : "guest"}';
   }
   final List<CartItem> _items = [];
 
