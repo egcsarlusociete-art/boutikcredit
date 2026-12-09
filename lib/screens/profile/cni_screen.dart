@@ -1,7 +1,7 @@
-import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -14,11 +14,15 @@ class CniScreen extends StatefulWidget {
 }
 
 class _CniScreenState extends State<CniScreen> {
-  String? _rectoUrl;
-  String? _versoUrl;
+  Uint8List? _recto;
+  Uint8List? _verso;
   bool _loadingRecto = false;
   bool _loadingVerso = false;
   final _picker = ImagePicker();
+
+  String get _uid => FirebaseAuth.instance.currentUser?.uid ?? '';
+  Reference _ref(bool isRecto) =>
+      FirebaseStorage.instance.ref('cni/$_uid/${isRecto ? 'recto' : 'verso'}.jpg');
 
   @override
   void initState() {
@@ -26,56 +30,59 @@ class _CniScreenState extends State<CniScreen> {
     _loadFromFirestore();
   }
 
-  Future<void> _loadFromFirestore() async {
-    final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
-    DocumentSnapshot snap = await FirebaseFirestore.instance.collection('users').doc(uid).get();
-    if (!snap.exists) snap = await FirebaseFirestore.instance.collection('vendeurs').doc(uid).get();
-    if (snap.exists) {
-      final d = snap.data() as Map<String, dynamic>;
-      setState(() {
-        _rectoUrl = d['cniRectoUrl'];
-        _versoUrl = d['cniVersoUrl'];
-      });
+  Future<Uint8List?> _fetch(bool isRecto) async {
+    try {
+      return await _ref(isRecto).getData(5 * 1024 * 1024);
+    } catch (_) {
+      return null;
     }
   }
 
+  Future<void> _loadFromFirestore() async {
+    DocumentSnapshot snap = await FirebaseFirestore.instance.collection('users').doc(_uid).get();
+    if (!snap.exists) snap = await FirebaseFirestore.instance.collection('vendeurs').doc(_uid).get();
+    if (!snap.exists) return;
+    final d = snap.data() as Map<String, dynamic>;
+    final r = d['cniRecto'] == true ? await _fetch(true) : null;
+    final v = d['cniVerso'] == true ? await _fetch(false) : null;
+    if (mounted) setState(() { _recto = r; _verso = v; });
+  }
+
   Future<void> _takePicture(bool isRecto) async {
-    final status = await Permission.camera.request();
-    if (status.isDenied || status.isPermanentlyDenied) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('Permission caméra refusée. Activez-la dans les paramètres.'),
-          backgroundColor: EgcColors.err,
-          action: SnackBarAction(label: 'Paramètres', onPressed: () => openAppSettings()),
-        ),
-      );
-      return;
+    if (!kIsWeb) {
+      final status = await Permission.camera.request();
+      if (status.isDenied || status.isPermanentlyDenied) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Text('Permission caméra refusée. Activez-la dans les paramètres.'),
+            backgroundColor: EgcColors.err,
+            action: SnackBarAction(label: 'Paramètres', onPressed: () => openAppSettings()),
+          ),
+        );
+        return;
+      }
     }
     final picked = await _picker.pickImage(source: ImageSource.camera, imageQuality: 60, maxWidth: 1200);
     if (picked == null) return;
     setState(() => isRecto ? _loadingRecto = true : _loadingVerso = true);
     try {
-      final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
-      final file = File(picked.path);
-      final ref = FirebaseStorage.instance
-          .ref('cni/$uid/${isRecto ? 'recto' : 'verso'}.jpg');
-      await ref.putFile(file, SettableMetadata(contentType: 'image/jpeg'));
-      final url = await ref.getDownloadURL();
-      final uSnap = await FirebaseFirestore.instance.collection('users').doc(uid).get();
+      final bytes = await picked.readAsBytes();
+      await _ref(isRecto).putData(bytes, SettableMetadata(contentType: 'image/jpeg'));
+      final uSnap = await FirebaseFirestore.instance.collection('users').doc(_uid).get();
       final coll = uSnap.exists ? 'users' : 'vendeurs';
-      await FirebaseFirestore.instance.collection(coll).doc(uid).update({
-        isRecto ? 'cniRectoUrl' : 'cniVersoUrl': url,
+      await FirebaseFirestore.instance.collection(coll).doc(_uid).update({
         isRecto ? 'cniRecto' : 'cniVerso': true,
+        isRecto ? 'cniRectoUrl' : 'cniVersoUrl': FieldValue.delete(),
         'cniUpdatedAt': FieldValue.serverTimestamp(),
       });
-      setState(() => isRecto ? _rectoUrl = url : _versoUrl = url);
+      setState(() => isRecto ? _recto = bytes : _verso = bytes);
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(isRecto ? 'Recto enregistré ✅' : 'Verso enregistré ✅'), backgroundColor: EgcColors.ok));
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Erreur: ' + e.toString()), backgroundColor: EgcColors.err));
+        SnackBar(content: Text('Erreur: $e'), backgroundColor: EgcColors.err));
     } finally {
-      setState(() => isRecto ? _loadingRecto = false : _loadingVerso = false);
+      if (mounted) setState(() => isRecto ? _loadingRecto = false : _loadingVerso = false);
     }
   }
 
@@ -99,25 +106,25 @@ class _CniScreenState extends State<CniScreen> {
           ]),
         ),
         const SizedBox(height: 20),
-        _CniCard(label: 'Recto', icon: Icons.credit_card, imageUrl: _rectoUrl, loading: _loadingRecto, onTake: () => _takePicture(true)),
+        _CniCard(label: 'Recto', icon: Icons.credit_card, imageBytes: _recto, loading: _loadingRecto, onTake: () => _takePicture(true)),
         const SizedBox(height: 16),
-        _CniCard(label: 'Verso', icon: Icons.credit_card_outlined, imageUrl: _versoUrl, loading: _loadingVerso, onTake: () => _takePicture(false)),
+        _CniCard(label: 'Verso', icon: Icons.credit_card_outlined, imageBytes: _verso, loading: _loadingVerso, onTake: () => _takePicture(false)),
         const SizedBox(height: 24),
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: (_rectoUrl != null && _versoUrl != null) ? EgcColors.okBg : EgcColors.goldBg,
+            color: (_recto != null && _verso != null) ? EgcColors.okBg : EgcColors.goldBg,
             borderRadius: EgcRadius.mdBorder,
-            border: Border.all(color: (_rectoUrl != null && _versoUrl != null) ? EgcColors.ok : EgcColors.gold),
+            border: Border.all(color: (_recto != null && _verso != null) ? EgcColors.ok : EgcColors.gold),
           ),
           child: Row(children: [
-            Icon((_rectoUrl != null && _versoUrl != null) ? Icons.check_circle_outline : Icons.hourglass_empty,
-              color: (_rectoUrl != null && _versoUrl != null) ? EgcColors.ok : EgcColors.gold),
+            Icon((_recto != null && _verso != null) ? Icons.check_circle_outline : Icons.hourglass_empty,
+              color: (_recto != null && _verso != null) ? EgcColors.ok : EgcColors.gold),
             const SizedBox(width: 10),
             Expanded(child: Text(
-              (_rectoUrl != null && _versoUrl != null) ? 'CNI complète ✅' : 'En attente — photographiez les deux faces',
+              (_recto != null && _verso != null) ? 'CNI complète ✅' : 'En attente — photographiez les deux faces',
               style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700,
-                color: (_rectoUrl != null && _versoUrl != null) ? EgcColors.ok : EgcColors.gold),
+                color: (_recto != null && _verso != null) ? EgcColors.ok : EgcColors.gold),
             )),
           ]),
         ),
@@ -129,10 +136,10 @@ class _CniScreenState extends State<CniScreen> {
 class _CniCard extends StatelessWidget {
   final String label;
   final IconData icon;
-  final String? imageUrl;
+  final Uint8List? imageBytes;
   final bool loading;
   final VoidCallback onTake;
-  const _CniCard({required this.label, required this.icon, this.imageUrl, required this.loading, required this.onTake});
+  const _CniCard({required this.label, required this.icon, this.imageBytes, required this.loading, required this.onTake});
 
   @override
   Widget build(BuildContext context) {
@@ -146,14 +153,14 @@ class _CniCard extends StatelessWidget {
             const SizedBox(width: 8),
             Text(label, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: EgcColors.ink)),
             const Spacer(),
-            if (imageUrl != null) const Icon(Icons.check_circle, color: EgcColors.ok, size: 20),
+            if (imageBytes != null) const Icon(Icons.check_circle, color: EgcColors.ok, size: 20),
           ]),
         ),
         if (loading) const Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator(color: EgcColors.primary))
-        else if (imageUrl != null) ...[
+        else if (imageBytes != null) ...[
           ClipRRect(
             borderRadius: const BorderRadius.only(bottomLeft: Radius.circular(12), bottomRight: Radius.circular(12)),
-            child: Image.network(imageUrl!, width: double.infinity, height: 180, fit: BoxFit.cover),
+            child: Image.memory(imageBytes!, width: double.infinity, height: 180, fit: BoxFit.cover),
           ),
           Padding(
             padding: const EdgeInsets.all(10),
