@@ -449,6 +449,7 @@ class _AdminScreenState extends ConsumerState<AdminScreen> with SingleTickerProv
                       await FirebaseFirestore.instance.collection(parrainColl).doc(referrerId).update({
                         'totalReferrals': FieldValue.increment(-1),
                         'bonus': FieldValue.increment(-500),
+                        'bonusReferral': FieldValue.increment(-500),
                         'totalEarnings': FieldValue.increment(-500),
                       });
                     }
@@ -470,6 +471,7 @@ class _AdminScreenState extends ConsumerState<AdminScreen> with SingleTickerProv
                           await FirebaseFirestore.instance.collection(pColl).doc(parrainId).update({
                             'totalReferrals': FieldValue.increment(-1),
                             'bonus': FieldValue.increment(-500),
+                            'bonusReferral': FieldValue.increment(-500),
                             'totalEarnings': FieldValue.increment(-500),
                           });
                         }
@@ -631,6 +633,7 @@ class _AdminScreenState extends ConsumerState<AdminScreen> with SingleTickerProv
                         'bonus': FieldValue.increment(-cashback),
                         'totalEarnings': FieldValue.increment(-cashback),
                         'cashbacks': FieldValue.increment(-cashback),
+                        'bonusCashback': FieldValue.increment(-cashback),
                       });
                     }
                     await FirebaseFirestore.instance.collection(coll).doc(o.userId).update({

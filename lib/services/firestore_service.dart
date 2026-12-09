@@ -211,6 +211,23 @@ class FirestoreService {
   }
 
   Future<void> adminApproveWithdrawal(String id, String userId, double amount) async {
+    // Retrait de type cashback : déduit du portefeuille cashback uniquement
+    final wSnap = await _db.collection('withdrawals').doc(id).get();
+    final wType = (wSnap.data()?['type'] ?? 'referral').toString();
+    if (wType == 'cashback') {
+      final cColl = await _getUserColl(userId);
+      final cSnap = await _db.collection(cColl).doc(userId).get();
+      final dispo = ((cSnap.data()?['bonusCashback'] ?? 0) as num).toDouble();
+      if (amount > dispo) {
+        throw Exception('Cashback insuffisant (${dispo.toStringAsFixed(0)} F disponibles)');
+      }
+      await _db.collection('withdrawals').doc(id).update({'status': 'approved', 'approvedAt': FieldValue.serverTimestamp()});
+      await _db.collection(cColl).doc(userId).update({
+        'bonus': FieldValue.increment(-amount),
+        'bonusCashback': FieldValue.increment(-amount),
+      });
+      return;
+    }
     // Approuver le retrait
     await _db.collection('withdrawals').doc(id).update({'status': 'approved', 'approvedAt': FieldValue.serverTimestamp()});
     
