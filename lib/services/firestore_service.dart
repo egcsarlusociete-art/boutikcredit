@@ -25,14 +25,25 @@ class FirestoreService {
       .snapshots()
       .map((s) => s.docs.map(ArticleModel.fromFirestore).toList());
 
-  Future<void> submitArticle(Map<String, dynamic> data) =>
-      _db.collection('articles').add({
-        ...data,
-        'status': 'pending',
-        'imageUrl': null,
-        'views': 0,
-        'createdAt': FieldValue.serverTimestamp(),
-      });
+  static const int maxArticlesVendeur = 1000;
+
+  Future<void> submitArticle(Map<String, dynamic> data) async {
+    // Limite : 1 000 articles par vendeur (publiés + en attente)
+    final deja = await _db.collection('articles')
+        .where('vendeurId', isEqualTo: data['vendeurId'])
+        .where('status', whereIn: ['published', 'pending'])
+        .count().get();
+    if ((deja.count ?? 0) >= maxArticlesVendeur) {
+      throw Exception('Limite atteinte : $maxArticlesVendeur articles maximum par vendeur');
+    }
+    await _db.collection('articles').add({
+      ...data,
+      'status': 'pending',
+      'imageUrl': null,
+      'views': 0,
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+  }
 
   Future<void> updateArticle(String id, Map<String, dynamic> data) =>
       _db.collection('articles').doc(id).update({...data, 'updatedAt': FieldValue.serverTimestamp()});
