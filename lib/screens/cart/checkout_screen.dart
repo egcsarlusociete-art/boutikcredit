@@ -56,7 +56,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     final uid = FirebaseAuth.instance.currentUser!.uid;
     try {
       // Vérifier le plafond de catégorie
-      final userSnap = await FirebaseFirestore.instance.collection('users').doc(uid).get();
+      // Client : fiche users ; vendeur sans fiche client : sa fiche vendeurs
+      var userSnap = await FirebaseFirestore.instance.collection('users').doc(uid).get();
+      if (!userSnap.exists) userSnap = await FirebaseFirestore.instance.collection('vendeurs').doc(uid).get();
       if (!userSnap.exists) throw Exception('Compte introuvable');
       final userData = userSnap.data() as Map<String, dynamic>;
       final creditCatId = userData['creditCat'] ?? 'A';
