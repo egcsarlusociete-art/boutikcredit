@@ -34,7 +34,10 @@ class _VideoScreenState extends ConsumerState<VideoScreen> {
   String? _activeDocId;
   bool _isMp4 = false;
 
+  final Set<String> _vuesComptees = {};
+
   Future<void> _playVideo(VideoModel v) async {
+    if (_activeDocId == v.id) return; // déjà en lecture : ne pas relancer
     _controller?.dispose();
     _chewieController?.dispose();
     _videoController?.dispose();
@@ -57,7 +60,9 @@ class _VideoScreenState extends ConsumerState<VideoScreen> {
         );
       });
     }
-    FirebaseFirestore.instance.collection('bc_videos').doc(v.id).update({'views': FieldValue.increment(1)});
+    if (_vuesComptees.add(v.id)) {
+      FirebaseFirestore.instance.collection('bc_videos').doc(v.id).update({'views': FieldValue.increment(1)});
+    }
   }
 
   @override
@@ -129,6 +134,11 @@ class _VideoScreenState extends ConsumerState<VideoScreen> {
                                 decoration: BoxDecoration(color: Colors.red, borderRadius: BorderRadius.circular(28)),
                                 child: const Icon(Icons.play_arrow, color: Colors.white, size: 36),
                               ),
+                              if (v.isNew) Positioned(top: 8, left: 8, child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                decoration: BoxDecoration(color: EgcColors.primary, borderRadius: EgcRadius.pill),
+                                child: const Text('NOUVEAU', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800)),
+                              )),
                             ]),
                           ),
                         )
@@ -152,16 +162,25 @@ class _VideoScreenState extends ConsumerState<VideoScreen> {
                             const SizedBox(width: 4),
                             Text('${v.views}', style: const TextStyle(fontSize: 12, color: EgcColors.ink3)),
                             const SizedBox(width: 16),
-                            const Icon(Icons.favorite_border, size: 16, color: EgcColors.ink3),
-                            const SizedBox(width: 4),
-                            Text('${v.likes}', style: const TextStyle(fontSize: 12, color: EgcColors.ink3)),
+                            _LikeButton(videoId: v.id, likes: v.likes),
                             const Spacer(),
-                            TextButton.icon(
-                              icon: const Icon(Icons.comment_outlined, size: 16, color: EgcColors.primary),
-                              label: Text('${v.comments} commentaires', style: const TextStyle(fontSize: 12, color: EgcColors.primary, fontWeight: FontWeight.w700)),
-                              onPressed: () => _showComments(context, v.id, v.title),
+                            IconButton(
+                              icon: const Icon(Icons.share_outlined, size: 18, color: EgcColors.ink3),
+                              onPressed: () => Share.share(v.youtubeId.isNotEmpty
+                                  ? 'Regardez cette vidéo EGC-SARLU : https://youtu.be/${v.youtubeId}'
+                                  : 'Regardez cette vidéo EGC-SARLU : ${v.mp4Url ?? ''}'),
+                              padding: EdgeInsets.zero, constraints: const BoxConstraints(),
                             ),
+                            const SizedBox(width: 8),
+                            IconButton(
+                              icon: const Icon(Icons.comment_outlined, size: 18, color: EgcColors.ink3),
+                              onPressed: () => _showComments(context, v.id, v.title),
+                              padding: EdgeInsets.zero, constraints: const BoxConstraints(),
+                            ),
+                            const SizedBox(width: 4),
+                            Text('${v.comments}', style: const TextStyle(fontSize: 12, color: EgcColors.ink3)),
                           ]),
+                          if (v.publishedAt != null) Text(fmtDate(v.publishedAt), style: const TextStyle(fontSize: 11, color: EgcColors.ink3)),
                         ]),
                       ),
                     ]),
