@@ -62,9 +62,22 @@ class _CniAdminTabState extends State<CniAdminTab> {
             if (!us.hasData || !vs.hasData) {
               return const Center(child: CircularProgressIndicator());
             }
+            // Une personne présente dans les deux collections n'apparaît qu'une fois
+            final vendeurIds = {for (final d in vs.data!.docs) d.id};
+            final userIds = {for (final d in us.data!.docs) d.id};
+            final vendeursParId = {for (final d in vs.data!.docs) d.id: _person(d, 'Vendeur')};
             final all = <_Person>[
-              ...us.data!.docs.map((d) => _person(d, 'Client')),
-              ...vs.data!.docs.map((d) => _person(d, 'Vendeur')),
+              ...us.data!.docs.map((d) {
+                final p = _person(d, vendeurIds.contains(d.id) ? 'Client + Vendeur' : 'Client');
+                final v = vendeursParId[d.id];
+                if (v == null) return p;
+                return _Person(
+                  uid: p.uid, name: p.name, email: p.email, phone: p.phone,
+                  role: p.role, status: p.status,
+                  recto: p.recto || v.recto, verso: p.verso || v.verso,
+                );
+              }),
+              ...vs.data!.docs.where((d) => !userIds.contains(d.id)).map((d) => _person(d, 'Vendeur')),
             ];
             final q = _search.text.trim().toLowerCase();
             var list = all.where((p) {
