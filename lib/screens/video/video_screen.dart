@@ -273,7 +273,7 @@ class _VideoScreenState extends ConsumerState<VideoScreen> {
                           const Spacer(),
                           IconButton(
                             icon: const Icon(Icons.share_outlined, size: 18, color: EgcColors.ink3),
-                            onPressed: () => Share.share('Regardez cette vidéo EGC-SARLU : https://youtu.be/${v.youtubeId}'),
+                            onPressed: () => Share.share(v.youtubeId.isNotEmpty ? 'Regardez cette vidéo EGC-SARLU : https://youtu.be/${v.youtubeId}' : 'Regardez cette vidéo EGC-SARLU : ${v.mp4Url ?? ''}'),
                             padding: EdgeInsets.zero, constraints: const BoxConstraints(),
                           ),
                           const SizedBox(width: 8),
