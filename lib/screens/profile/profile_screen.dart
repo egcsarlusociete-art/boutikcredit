@@ -196,7 +196,14 @@ class ProfileScreen extends ConsumerWidget {
         builder: (ctx, setS) => Padding(
           padding: const EdgeInsets.all(20),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Changer de catégorie', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: EgcColors.ink)),
+            Row(children: [
+              const Expanded(child: Text('Changer de catégorie', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: EgcColors.ink))),
+              IconButton(
+                icon: const Icon(Icons.close),
+                tooltip: 'Fermer',
+                onPressed: () => Navigator.pop(ctx),
+              ),
+            ]),
             const SizedBox(height: 4),
             const Text('Frais de changement : 1 000 FCFA', style: TextStyle(fontSize: 13, color: EgcColors.ink3)),
             const SizedBox(height: 16),
@@ -258,6 +265,14 @@ class ProfileScreen extends ConsumerWidget {
                 if (context.mounted) showSnack(context, '✅ Demande envoyée ! Payez 1 000 FCFA et notre équipe traitera votre demande sous 24h');
               },
               child: Text('Demander le passage à Cat. $selectedCat — 1 000 FCFA'),
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Annuler'),
+              ),
             ),
             const SizedBox(height: 8),
           ]),
