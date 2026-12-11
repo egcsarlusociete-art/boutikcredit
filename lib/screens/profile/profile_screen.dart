@@ -191,11 +191,12 @@ class ProfileScreen extends ConsumerWidget {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      useRootNavigator: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: EgcRadius.lg)),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setS) => Padding(
           padding: const EdgeInsets.all(20),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
               const Expanded(child: Text('Changer de catégorie', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: EgcColors.ink))),
               IconButton(
@@ -267,15 +268,8 @@ class ProfileScreen extends ConsumerWidget {
               child: Text('Demander le passage à Cat. $selectedCat — 1 000 FCFA'),
             ),
             const SizedBox(height: 8),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('Annuler'),
-              ),
-            ),
             const SizedBox(height: 8),
-          ]),
+          ])),
         ),
       ),
     );
