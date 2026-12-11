@@ -8,6 +8,7 @@ import '../../utils/theme.dart';
 import '../../utils/helpers.dart';
 import '../../widgets/egc_button.dart';
 import '../../widgets/egc_text_field.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class VendorAddArticleScreen extends ConsumerStatefulWidget {
   const VendorAddArticleScreen({super.key});
@@ -22,7 +23,10 @@ class _VendorAddArticleScreenState extends ConsumerState<VendorAddArticleScreen>
   final _descC  = TextEditingController();
   final _priceC = TextEditingController();
   final _qtyC   = TextEditingController(text: '1');
-  final _addrC  = TextEditingController();
+  final _communeC  = TextEditingController();
+  final _quartierC = TextEditingController();
+  final _repereC   = TextEditingController();
+  final _mapsC     = TextEditingController();
   String? _category, _state, _rdvDate, _rdvSlot;
   bool _loading = false;
 
@@ -37,7 +41,45 @@ class _VendorAddArticleScreenState extends ConsumerState<VendorAddArticleScreen>
   });
 
   @override
-  void dispose() { _nameC.dispose(); _descC.dispose(); _priceC.dispose(); _qtyC.dispose(); _addrC.dispose(); super.dispose(); }
+  void initState() {
+    super.initState();
+    _prefill();
+  }
+
+  /// Préremplit la commune avec la ville du vendeur
+  Future<void> _prefill() async {
+    try {
+      final uid = FirebaseAuth.instance.currentUser?.uid;
+      if (uid == null) return;
+      final u = await AuthService().userStream(uid).first;
+      final c = (u?.city ?? '').trim();
+      if (mounted && c.isNotEmpty && _communeC.text.isEmpty) setState(() => _communeC.text = c);
+    } catch (_) {}
+  }
+
+  @override
+  void dispose() { _nameC.dispose(); _descC.dispose(); _priceC.dispose(); _qtyC.dispose(); _communeC.dispose(); _quartierC.dispose(); _repereC.dispose(); _mapsC.dispose(); super.dispose(); }
+
+  /// Texte d'adresse enregistré dans le champ « address » de l'article
+  String _addressText() {
+    final l = <String>[
+      'Commune : ${_communeC.text.trim()}',
+      'Quartier / rue : ${_quartierC.text.trim()}',
+      'Repère : ${_repereC.text.trim()}',
+    ];
+    final m = _mapsC.text.trim();
+    if (m.isNotEmpty) l.add('Position : $m');
+    return l.join('\n');
+  }
+
+  String? _validPosition(String? v) {
+    final t = (v ?? '').trim();
+    if (t.isEmpty) return null;
+    final lien = RegExp(r'^https?://\S+$').hasMatch(t);
+    final coord = RegExp(r'^-?\d{1,3}\.\d+\s*,\s*-?\d{1,3}\.\d+$').hasMatch(t);
+    if (lien || coord) return null;
+    return 'Collez le lien complet (https://…) ou les coordonnées (ex : 5.3600, -4.0083)';
+  }
 
   void _clearProduct() {
     _nameC.clear(); _descC.clear(); _priceC.clear(); _qtyC.text = '1';
@@ -115,7 +157,7 @@ class _VendorAddArticleScreenState extends ConsumerState<VendorAddArticleScreen>
           'qty': it['qty'],
           'rdvDate': _rdvDate,
           'rdvSlot': _rdvSlot,
-          'address': _addrC.text.trim(),
+          'address': _addressText(),
           'cashback': 3,
         });
         envoyes.add(it);
@@ -204,7 +246,25 @@ class _VendorAddArticleScreenState extends ConsumerState<VendorAddArticleScreen>
             items: _slots.map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
             onChanged: (v) => setState(() => _rdvSlot = v)),
           const SizedBox(height: 14),
-          EgcTextField(label: 'Adresse de votre boutique *', controller: _addrC, maxLines: 2, validator: (v) => validateRequired(v, 'L\'adresse')),
+            _sectionTitle('Où se trouve votre boutique ?'),
+          Container(padding: const EdgeInsets.all(12), margin: const EdgeInsets.only(bottom: 14),
+            decoration: BoxDecoration(color: EgcColors.bg2, borderRadius: EgcRadius.smBorder, border: Border.all(color: EgcColors.line)),
+            child: const Text('Plus votre localisation est précise, plus vite l\'expert vous trouve. Indiquez la commune, le quartier, un point de repère connu, et si possible votre position Google Maps.', style: TextStyle(fontSize: 12, color: EgcColors.ink2))),
+          EgcTextField(label: 'Commune / ville *', controller: _communeC, validator: (v) => validateRequired(v, 'La commune'), textInputAction: TextInputAction.next),
+          const SizedBox(height: 14),
+          EgcTextField(label: 'Quartier et rue *', controller: _quartierC, hint: 'Ex : Riviera Palmeraie, rue des Jardins', validator: (v) => validateRequired(v, 'Le quartier'), textInputAction: TextInputAction.next),
+          const SizedBox(height: 14),
+          EgcTextField(label: 'Point de repère *', controller: _repereC, maxLines: 2, hint: 'Ex : face à la pharmacie X, derrière le marché, portail bleu au 2e étage', validator: (v) => validateRequired(v, 'Le point de repère'), textInputAction: TextInputAction.next),
+          const SizedBox(height: 14),
+          EgcTextField(label: 'Position Google Maps (recommandé)', controller: _mapsC, hint: 'Collez le lien ou les coordonnées', validator: _validPosition, keyboardType: TextInputType.url),
+          const SizedBox(height: 6),
+          const Text('Comment faire : ouvrez Google Maps sur votre téléphone, depuis votre boutique, appuyez sur le point bleu (votre position), touchez « Partager », copiez le lien, puis collez-le ici.', style: TextStyle(fontSize: 11, color: EgcColors.ink3)),
+          Align(alignment: Alignment.centerLeft, child: TextButton.icon(
+            onPressed: () async {
+              try { await launchUrl(Uri.parse('https://www.google.com/maps'), mode: LaunchMode.externalApplication); } catch (_) {}
+            },
+            icon: const Icon(Icons.map_outlined, size: 16), label: const Text('Ouvrir Google Maps'),
+          )),
         ])),
         const SizedBox(height: 24),
         EgcButton(label: n > 1 ? 'Soumettre $n articles' : 'Soumettre l\'article', onTap: _submit, loading: _loading, icon: Icons.send_outlined),

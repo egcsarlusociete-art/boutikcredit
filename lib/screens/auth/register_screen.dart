@@ -127,7 +127,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
             EgcTextField(label: 'Nom de la boutique', hint: 'Ex: Boutique Mode Abidjan', controller: _shopNameC,
               validator: (v) => validateRequired(v, 'Le nom de la boutique'), textInputAction: TextInputAction.next),
             const SizedBox(height: 14),
-            EgcTextField(label: 'Localisation de la boutique', hint: 'Ville / Quartier / Adresse', controller: _locationC,
+            EgcTextField(label: 'Localisation précise de la boutique', hint: 'Commune / Quartier / Point de repère (ex : face à la pharmacie X)', controller: _locationC,
               validator: (v) => validateRequired(v, 'La localisation'), textInputAction: TextInputAction.next),
             const SizedBox(height: 14),
           ],

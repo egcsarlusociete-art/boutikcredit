@@ -179,6 +179,17 @@ class _RdvAdminTabState extends State<RdvAdminTab> {
   }
 }
 
+/// Lien Maps : lien exact s'il existe, sinon coordonnées, sinon recherche par adresse
+Uri _mapsUri(_Rdv r) {
+  final a = r.address;
+  final link = RegExp(r'https?://[^\s]+').firstMatch(a);
+  if (link != null) return Uri.parse(link.group(0)!);
+  final c = RegExp(r'(-?\d{1,3}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)').firstMatch(a);
+  if (c != null) return Uri.https('www.google.com', '/maps', {'q': '${c.group(1)},${c.group(2)}'});
+  final q = a.split('\n').map((l) => l.contains(' : ') ? l.substring(l.indexOf(' : ') + 3) : l).where((s) => s.trim().isNotEmpty).join(', ');
+  return Uri.https('www.google.com', '/maps/search/', {'api': '1', 'query': '$q ${r.city}'.trim()});
+}
+
 class _RdvCard extends StatelessWidget {
   final _Rdv r;
   const _RdvCard({super.key, required this.r});
@@ -271,7 +282,7 @@ class _RdvCard extends StatelessWidget {
             ),
           if (r.address.isNotEmpty || r.city.isNotEmpty)
             OutlinedButton.icon(
-              onPressed: () => _open(context, Uri.https('www.google.com', '/maps/search/', {'api': '1', 'query': '${r.address} ${r.city}'.trim()})),
+              onPressed: () => _open(context, _mapsUri(r)),
               icon: const Icon(Icons.map_outlined, size: 16), label: const Text('Maps'),
             ),
         ]),
