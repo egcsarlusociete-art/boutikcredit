@@ -3,6 +3,13 @@ import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../../utils/theme.dart';
+import '../../stubs/file_save_stub.dart' if (dart.library.html) '../../stubs/file_save_web.dart';
+
+/// Nom de fichier sûr : CNI_NOM_PRENOM_recto.jpg
+String _cniFileName(String name, String side) {
+  final s = name.trim().replaceAll(RegExp(r'[^A-Za-z0-9À-ÿ]+'), '_').replaceAll(RegExp(r'^_+|_+$'), '');
+  return 'CNI_${s.isEmpty ? 'client' : s}_$side.jpg';
+}
 
 /// Onglet admin « CNI » : profils clients et vendeurs avec recto/verso.
 /// Les photos sont lues dans Storage avec les droits de l'admin connecté.
@@ -139,6 +146,27 @@ class _PersonCard extends StatefulWidget {
 
 class _PersonCardState extends State<_PersonCard> {
   bool _open = false;
+  bool _saving = false;
+
+  /// Télécharge le recto puis le verso (fichiers JPEG) depuis Storage
+  Future<void> _downloadBoth(BuildContext context, _Person p) async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    var n = 0;
+    try {
+      for (final side in const ['recto', 'verso']) {
+        try {
+          final data = await FirebaseStorage.instance.ref('cni/${p.uid}/$side.jpg').getData(5 * 1024 * 1024);
+          if (data != null && await saveBytes(data, _cniFileName(p.name, side), 'image/jpeg')) n++;
+        } catch (_) {}
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+    if (!context.mounted) return;
+    final msg = n == 2 ? 'Recto et verso téléchargés.' : n == 1 ? 'Un seul fichier téléchargé : l\'autre photo est absente.' : 'Téléchargement impossible (disponible sur la version web).';
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -187,6 +215,12 @@ class _PersonCardState extends State<_PersonCard> {
             const SizedBox(width: 8),
             Expanded(child: _Thumb(uid: p.uid, label: 'Verso', file: 'verso.jpg', name: p.name)),
           ]),
+          const SizedBox(height: 6),
+          Align(alignment: Alignment.centerRight, child: TextButton.icon(
+            onPressed: _saving ? null : () => _downloadBoth(context, p),
+            icon: const Icon(Icons.download, size: 16),
+            label: Text(_saving ? 'Téléchargement…' : 'Télécharger recto + verso'),
+          )),
         ],
       ]),
     );
@@ -207,6 +241,13 @@ class _ThumbState extends State<_Thumb> {
     final data = await FirebaseStorage.instance.ref('cni/${widget.uid}/${widget.file}').getData(5 * 1024 * 1024);
     if (data == null) throw Exception('vide');
     return data;
+  }
+
+  Future<void> _save(BuildContext context, Uint8List bytes) async {
+    final side = widget.file.replaceAll('.jpg', '');
+    final ok = await saveBytes(bytes, _cniFileName(widget.name, side), 'image/jpeg');
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ok ? 'Fichier téléchargé.' : 'Le téléchargement est disponible sur la version web.')));
   }
 
   String _message(Object? e) {
@@ -244,7 +285,10 @@ class _ThumbState extends State<_Thumb> {
                     child: Text('${widget.name} — ${widget.label}', style: const TextStyle(fontWeight: FontWeight.w800)),
                   ),
                   Flexible(child: InteractiveViewer(child: Image.memory(bytes, fit: BoxFit.contain))),
-                  TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Fermer')),
+                  Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    TextButton.icon(onPressed: () => _save(context, bytes), icon: const Icon(Icons.download, size: 16), label: const Text('Télécharger')),
+                    TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Fermer')),
+                  ]),
                 ]),
               ),
             ),
