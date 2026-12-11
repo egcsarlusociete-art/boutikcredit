@@ -5,6 +5,7 @@ import '../../services/firestore_service.dart';
 import '../../utils/theme.dart';
 import '../../utils/helpers.dart';
 import 'cni_admin_tab.dart';
+import 'rdv_admin_tab.dart';
 import '../../widgets/egc_text_field.dart';
 import '../../widgets/status_pill.dart';
 import '../../models/order_model.dart';
@@ -22,7 +23,7 @@ class _AdminScreenState extends ConsumerState<AdminScreen> with SingleTickerProv
   final _fs = FirestoreService();
 
   @override
-  void initState() { super.initState(); _tabs = TabController(length: 9, vsync: this); }
+  void initState() { super.initState(); _tabs = TabController(length: 10, vsync: this); }
   @override
   void dispose() { _tabs.dispose(); super.dispose(); }
 
@@ -43,6 +44,7 @@ class _AdminScreenState extends ConsumerState<AdminScreen> with SingleTickerProv
               builder: (ctx, s) => Tab(text: 'Articles (${s.data?.docs.length ?? 0})')),
             const Tab(text: 'Images'),
             const Tab(text: 'CNI'),
+            const Tab(text: 'RDV'),
             StreamBuilder<QuerySnapshot>(
               stream: FirebaseFirestore.instance.collection('vendeurs').snapshots(),
               builder: (ctx, s) {
@@ -84,7 +86,7 @@ class _AdminScreenState extends ConsumerState<AdminScreen> with SingleTickerProv
           ]),
       ),
       body: TabBarView(controller: _tabs, children: [
-        _articlesTab(), _imagesTab(), const CniAdminTab(), _vendeursTab(), _clientsTab(), _ordersTab(), _withdrawalsTab(), _remboursementsTab(), _catRequestsTab()
+        _articlesTab(), _imagesTab(), const CniAdminTab(), const RdvAdminTab(), _vendeursTab(), _clientsTab(), _ordersTab(), _withdrawalsTab(), _remboursementsTab(), _catRequestsTab()
       ]),
     );
   }
