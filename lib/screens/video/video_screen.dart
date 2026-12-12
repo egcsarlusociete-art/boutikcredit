@@ -376,6 +376,19 @@ class _CommentsSheetState extends State<CommentsSheet> {
       .snapshots()
       .map((s) => s.docs.map(VideoComment.fromFirestore).toList());
 
+  // Nom affiché : fiche users, sinon fiche vendeurs ; jamais l'email
+  Future<String> _nomAffichage(User user) async {
+    try {
+      for (final coll in ['users', 'vendeurs']) {
+        final s = await FirebaseFirestore.instance.collection(coll).doc(user.uid).get();
+        final n = ((s.data() ?? {})['name'] ?? '').toString().trim();
+        if (n.isNotEmpty) return n;
+      }
+    } catch (_) {}
+    final d = (user.displayName ?? '').trim();
+    return (d.isNotEmpty && !d.contains('@')) ? d : 'Utilisateur';
+  }
+
   Future<void> _send() async {
     final text = _commentC.text.trim();
     if (text.isEmpty) return;
@@ -385,7 +398,7 @@ class _CommentsSheetState extends State<CommentsSheet> {
     try {
       await FirebaseFirestore.instance.collection('bc_video_comments').add({
         'videoId': widget.videoId, 'userId': user.uid,
-        'userName': user.displayName ?? user.email ?? 'Utilisateur',
+        'userName': await _nomAffichage(user),
         'text': text, 'likes': 0,
         'parentId': _replyToId,
         'createdAt': FieldValue.serverTimestamp(),
@@ -441,7 +454,7 @@ class _CommentsSheetState extends State<CommentsSheet> {
                 final c = comments[i];
                 final cReplies = replies.where((r) => r.parentId == c.id).toList();
                 return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  _CommentTile(comment: c, uid: uid, onReply: () => setState(() { _replyToId = c.id; _replyToName = c.userName; }), onDelete: () => _delete(c)),
+                  _CommentTile(comment: c, uid: uid, onReply: () => setState(() { _replyToId = c.id; _replyToName = _nomSur(c.userName); }), onDelete: () => _delete(c)),
                   ...cReplies.map((r) => Padding(padding: const EdgeInsets.only(left: 40),
                     child: _CommentTile(comment: r, uid: uid, onReply: null, onDelete: () => _delete(r)))),
                 ]);
@@ -478,6 +491,9 @@ class _CommentsSheetState extends State<CommentsSheet> {
   }
 }
 
+// Protège l'affichage : un ancien commentaire enregistré avec un email montre « Utilisateur »
+String _nomSur(String n) => (n.trim().isEmpty || n.contains('@')) ? 'Utilisateur' : n;
+
 class _CommentTile extends StatelessWidget {
   final VideoComment comment;
   final String? uid;
@@ -490,11 +506,11 @@ class _CommentTile extends StatelessWidget {
     final isOwn = comment.userId == uid;
     return Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 0), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
       CircleAvatar(radius: 16, backgroundColor: EgcColors.primaryMid,
-        child: Text(comment.userName.isNotEmpty ? comment.userName[0].toUpperCase() : 'U', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: EgcColors.primary))),
+        child: Text(_nomSur(comment.userName)[0].toUpperCase(), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: EgcColors.primary))),
       const SizedBox(width: 10),
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Text(comment.userName, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: EgcColors.ink)),
+          Text(_nomSur(comment.userName), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: EgcColors.ink)),
           const SizedBox(width: 6),
           Text(fmtDate(comment.createdAt), style: const TextStyle(fontSize: 10, color: EgcColors.ink3)),
         ]),
