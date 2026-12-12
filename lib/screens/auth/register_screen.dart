@@ -24,7 +24,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _shopNameC = TextEditingController();
   final _locationC = TextEditingController();
   String _plan = 'client';
-  String _creditCat = 'A';
+  String _creditCat = 'A1';
   String? _city;
   final _cityCustomC = TextEditingController();
   bool _loading = false;
@@ -82,15 +82,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
           const SizedBox(height: 16),
           // Catégorie de crédit (clients uniquement)
           if (_plan == 'client') ...[
-            const Text('Choisissez votre catégorie de crédit', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: EgcColors.ink)),
+            const Text('Votre catégorie de départ', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: EgcColors.ink)),
             const SizedBox(height: 6),
-            const Text('Détermine votre plafond maximum de commande', style: TextStyle(fontSize: 12, color: EgcColors.ink3)),
+            const Text('Tous les nouveaux comptes démarrent à 60 000 F. Vous pourrez passer à une catégorie supérieure plus tard (frais : 1 000 F).', style: TextStyle(fontSize: 12, color: EgcColors.ink3)),
             const SizedBox(height: 10),
             SizedBox(
               height: 48,
               child: ListView(
                 scrollDirection: Axis.horizontal,
-                children: cc.kCategories.map((cat) {
+                children: cc.kCategories.where((c) => c.id == 'A1').map((cat) {
                   final sel = _creditCat == cat.id;
                   return GestureDetector(
                     onTap: () => setState(() => _creditCat = cat.id),
