@@ -73,7 +73,7 @@ class _GuestSheet extends StatelessWidget {
           style: TextStyle(fontSize: 13, color: EgcColors.ink3, height: 1.6), textAlign: TextAlign.center),
         const SizedBox(height: 20),
         // Avantages rapides
-        _perk('🛒', 'Commandez à crédit', 'Cat A à J — jusqu\'à 1 000 000 FCFA'),
+        _perk('🛒', 'Commandez à crédit', 'Cat A1 à J — jusqu\'à 1 000 000 FCFA'),
         _perk('💰', 'Cashback garanti', 'Sur chaque achat validé'),
         _perk('🔗', 'Parrainage', '500 FCFA par ami inscrit'),
         const SizedBox(height: 20),
@@ -177,7 +177,7 @@ class _CgvSheetState extends State<_CgvSheet> {
         Expanded(child: ListView(padding: const EdgeInsets.symmetric(horizontal: 16), children: [
           _sumItem('📋', 'Modification de commande', 'Une seule modification possible après validation.'),
           _sumItem('💳', 'Paiement Mobile Money', 'Orange, MTN, Moov, Wave uniquement.'),
-          _sumItem('📊', 'Catégories A à J', 'Plafond de 100 000 à 1 000 000 FCFA. Intérêt fixe 15 %.'),
+          _sumItem('📊', 'Catégories A1 à J', 'Plafond de 60 000 à 1 000 000 FCFA. Intérêt fixe 15 %.'),
           _sumItem('⚠️', 'Pénalités non-paiement', '50 % sur versements si retard de 2 semaines.'),
           _sumItem('🔒', 'Propriété des biens', 'Articles propriété EGC-SARLU jusqu\'au paiement total.'),
           _sumItem('⚖️', 'Droit ivoirien', 'Litiges soumis aux tribunaux d\'Abidjan.'),

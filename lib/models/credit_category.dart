@@ -22,6 +22,10 @@ class CreditCategory {
 }
 
 const List<CreditCategory> kCategories = [
+  CreditCategory(id:'A1', label:'Catégorie A1', plafond:60000,   interets:9000,   total:69000,   dureeJours:30,  paiementJour:2300,  paiementSemaine:16100),
+  CreditCategory(id:'A2', label:'Catégorie A2', plafond:70000,   interets:10500,  total:80500,   dureeJours:30,  paiementJour:2683,  paiementSemaine:18783),
+  CreditCategory(id:'A3', label:'Catégorie A3', plafond:80000,   interets:12000,  total:92000,   dureeJours:30,  paiementJour:3067,  paiementSemaine:21467),
+  CreditCategory(id:'A4', label:'Catégorie A4', plafond:90000,   interets:13500,  total:103500,  dureeJours:30,  paiementJour:3450,  paiementSemaine:24150),
   CreditCategory(id:'A', label:'Catégorie A', plafond:100000,  interets:15000,  total:115000,  dureeJours:30,  paiementJour:3833,  paiementSemaine:26833),
   CreditCategory(id:'B', label:'Catégorie B', plafond:200000,  interets:30000,  total:230000,  dureeJours:30,  paiementJour:7667,  paiementSemaine:53667),
   CreditCategory(id:'C', label:'Catégorie C', plafond:300000,  interets:45000,  total:345000,  dureeJours:60,  paiementJour:5750,  paiementSemaine:40250),
