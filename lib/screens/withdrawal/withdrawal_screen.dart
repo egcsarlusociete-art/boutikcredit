@@ -42,12 +42,18 @@ class _WithdrawalScreenState extends ConsumerState<WithdrawalScreen> {
   @override
   void dispose() { _amtC.dispose(); _accC.dispose(); _nameC.dispose(); super.dispose(); }
 
+  // Le bonus de bienvenue (500 F) n'est jamais retirable : on le retire du montant retirable
+  double _retirableParrainage(UserModel? u) {
+    final v = (u?.bonusReferral ?? 0) - 500;
+    return v > 0 ? v : 0.0;
+  }
+
   Future<void> _submit(UserModel? user) async {
     final amt = double.tryParse(_amtC.text.replaceAll(' ', '')) ?? 0;
     if (_type == 'referral') {
       if (amt < 1000) { showSnack(context, 'Montant minimum : 1 000 F CFA (2 filleuls actifs)', isError: true); return; }
       if (amt % 500 != 0) { showSnack(context, 'Le montant doit être un multiple de 500 F CFA', isError: true); return; }
-      if (amt > (user?.bonusReferral ?? 0)) { showSnack(context, 'Bonus parrainage insuffisant', isError: true); return; }
+      if (amt > _retirableParrainage(user)) { showSnack(context, 'Montant retirable insuffisant : les 500 F de bienvenue ne sont pas retirables', isError: true); return; }
     } else {
       if (amt < 500) { showSnack(context, 'Montant minimum : 500 F CFA', isError: true); return; }
       if (amt > (user?.bonusCashback ?? 0)) { showSnack(context, 'Cashback insuffisant', isError: true); return; }
@@ -105,6 +111,9 @@ class _WithdrawalScreenState extends ConsumerState<WithdrawalScreen> {
                     Text(fmtPrice(user?.bonusCashback ?? 0), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: EgcColors.ok)),
                   ]))),
               ]),
+              const SizedBox(height: 8),
+              Text('Retirable (parrainage) : ${fmtPrice(_retirableParrainage(user))}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: EgcColors.primary)),
+              const Text('Les 500 F du bonus de bienvenue ne sont pas retirables.', style: TextStyle(fontSize: 12, color: EgcColors.ink3)),
               const Text('Retrait minimum : 1 000 F CFA (1 filleul = 500 F)', style: TextStyle(fontSize: 12, color: EgcColors.ink3)),
             ])),
           const SizedBox(height: 16),
