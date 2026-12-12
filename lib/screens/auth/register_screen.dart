@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../services/auth_service.dart';
+import '../../services/pending_referral.dart';
 import '../../utils/theme.dart';
 import '../../utils/helpers.dart';
 import '../../models/credit_category.dart' as cc;
@@ -28,6 +29,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _cityCustomC = TextEditingController();
   bool _loading = false;
   final _auth = AuthService();
+
+  @override
+  void initState() {
+    super.initState();
+    // Code du parrain reçu par le lien ou le QR (?ref=CODE)
+    _refC.text = PendingReferral.code;
+  }
 
   @override
   void dispose() {

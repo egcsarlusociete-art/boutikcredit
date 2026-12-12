@@ -24,7 +24,7 @@ class ReferralScreen extends ConsumerWidget {
         data: (user) {
           if (user == null) return const Center(child: Text('Non connecté'));
           final code = user.referralCode;
-          final link = 'https://boutikcredit-egcsarlu.web.app/?ref=$code';
+          final link = 'https://boutikcredit-app.web.app/?ref=$code';
 
           return SingleChildScrollView(
             padding: const EdgeInsets.all(16),
