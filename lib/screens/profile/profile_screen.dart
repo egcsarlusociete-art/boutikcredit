@@ -10,6 +10,7 @@ import '../../services/auth_service.dart';
 import '../../utils/theme.dart';
 import '../../models/credit_category.dart' as cc;
 import '../../utils/helpers.dart';
+import '../../widgets/lock_progress.dart';
 
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
@@ -44,9 +45,11 @@ class ProfileScreen extends ConsumerWidget {
             const SizedBox(height: 16),
             Row(children: [
               _stat(user?.totalOrders.toString() ?? '0', 'Commandes'),
-              _div(), _stat(user?.totalReferrals.toString() ?? '0', 'Parrainages'),
+              _div(), _stat((user?.parrainagesCumules ?? 0) >= LockProgressCard.objectif ? (user?.parrainagesCumules ?? 0).toString() : '${user?.parrainagesCumules ?? 0}/${LockProgressCard.objectif}', 'Parrainages'),
               _div(), _stat(fmtPrice(user?.totalEarnings ?? 0), 'Gagnés'),
             ]),
+            const SizedBox(height: 12),
+            LockProgressCard(parrainages: user?.parrainagesCumules ?? 0),
           ])),
           const SizedBox(height: 8),
           // Menu

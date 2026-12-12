@@ -9,6 +9,7 @@ import '../../widgets/egc_button.dart';
 import '../../screens/shop/shop_screen.dart';
 import '../../services/providers.dart';
 import '../../models/credit_category.dart' as cc;
+import '../../widgets/lock_progress.dart';
 
 class CartScreen extends ConsumerWidget {
   const CartScreen({super.key});
@@ -26,6 +27,8 @@ class CartScreen extends ConsumerWidget {
     final progress = (total / plafondMin).clamp(0.0, 1.0);
     final manque = plafondMin - total;
     final canOrder = total >= plafondMin && total <= cat.plafond;
+    final parrainages = user?.parrainagesCumules ?? 0;
+    final locked = parrainages < LockProgressCard.objectif;
 
     return Scaffold(
       backgroundColor: EgcColors.bg,
@@ -83,6 +86,7 @@ class CartScreen extends ConsumerWidget {
                 const Divider(),
                 _sumRow('Total', fmtPrice(total), bold: true),
                 const SizedBox(height: 12),
+                LockProgressCard(parrainages: parrainages),
                 // Indicateur 75% plafond
                 Container(
                   padding: const EdgeInsets.all(12),
@@ -137,9 +141,9 @@ class CartScreen extends ConsumerWidget {
                   ]),
                 ),
                 EgcButton(
-                  label: canOrder ? 'Passer la commande' : (manque > 0 ? 'Ajoutez ${fmtPrice(manque.round())} min.' : 'Panier dépasse le plafond'),
-                  onTap: canOrder ? () => context.push('/checkout') : null,
-                  icon: canOrder ? Icons.lock_outline : Icons.block_outlined,
+                  label: locked ? 'Commandes verrouillées' : (canOrder ? 'Passer la commande' : (manque > 0 ? 'Ajoutez ${fmtPrice(manque.round())} min.' : 'Panier dépasse le plafond')),
+                  onTap: (canOrder && !locked) ? () => context.push('/checkout') : null,
+                  icon: (canOrder && !locked) ? Icons.lock_outline : Icons.block_outlined,
                 ),
                 const SizedBox(height: 8),
               ]))),
