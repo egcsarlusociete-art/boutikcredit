@@ -54,6 +54,7 @@ class VideoComment {
   final int likes;
   final String? parentId;
   final DateTime? createdAt;
+  final bool edited;
 
   const VideoComment({
     required this.id,
@@ -64,6 +65,7 @@ class VideoComment {
     this.likes = 0,
     this.parentId,
     this.createdAt,
+    this.edited = false,
   });
 
   factory VideoComment.fromFirestore(DocumentSnapshot doc) {
@@ -77,6 +79,7 @@ class VideoComment {
       likes: (d['likes'] ?? 0).toInt(),
       parentId: d['parentId'],
       createdAt: (d['createdAt'] as Timestamp?)?.toDate(),
+      edited: d['edited'] == true,
     );
   }
 }

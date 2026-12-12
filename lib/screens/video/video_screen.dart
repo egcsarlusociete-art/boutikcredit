@@ -501,6 +501,29 @@ class _CommentTile extends StatelessWidget {
   final VoidCallback onDelete;
   const _CommentTile({required this.comment, required this.uid, required this.onReply, required this.onDelete});
 
+  // Modifier son propre commentaire (réservé à l'auteur)
+  Future<void> _modifier(BuildContext context) async {
+    final c = TextEditingController(text: comment.text);
+    final nouveau = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Modifier mon commentaire'),
+        content: TextField(controller: c, autofocus: true, minLines: 1, maxLines: 4, maxLength: 500),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Annuler')),
+          TextButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('Enregistrer')),
+        ],
+      ),
+    );
+    if (nouveau == null || nouveau.isEmpty || nouveau == comment.text) return;
+    try {
+      await FirebaseFirestore.instance.collection('bc_video_comments').doc(comment.id)
+          .update({'text': nouveau, 'edited': true});
+    } catch (e) {
+      if (context.mounted) showSnack(context, 'Modification impossible, réessayez', isError: true);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final isOwn = comment.userId == uid;
@@ -513,13 +536,14 @@ class _CommentTile extends StatelessWidget {
           Text(_nomSur(comment.userName), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: EgcColors.ink)),
           const SizedBox(width: 6),
           Text(fmtDate(comment.createdAt), style: const TextStyle(fontSize: 10, color: EgcColors.ink3)),
+          if (comment.edited) const Padding(padding: EdgeInsets.only(left: 6), child: Text('(modifié)', style: TextStyle(fontSize: 10, color: EgcColors.ink3))),
         ]),
         const SizedBox(height: 2),
         Text(comment.text, style: const TextStyle(fontSize: 13, color: EgcColors.ink2, height: 1.4)),
         const SizedBox(height: 4),
         Row(children: [
           if (onReply != null) GestureDetector(onTap: onReply, child: const Text('Répondre', style: TextStyle(fontSize: 11, color: EgcColors.primary, fontWeight: FontWeight.w600))),
-          if (isOwn) ...[const SizedBox(width: 12), GestureDetector(onTap: onDelete, child: const Text('Supprimer', style: TextStyle(fontSize: 11, color: EgcColors.err, fontWeight: FontWeight.w600)))],
+          if (isOwn) ...[const SizedBox(width: 12), GestureDetector(onTap: () => _modifier(context), child: const Text('Modifier', style: TextStyle(fontSize: 11, color: EgcColors.ink2, fontWeight: FontWeight.w600))), const SizedBox(width: 12), GestureDetector(onTap: onDelete, child: const Text('Supprimer', style: TextStyle(fontSize: 11, color: EgcColors.err, fontWeight: FontWeight.w600)))],
         ]),
       ])),
     ]));
