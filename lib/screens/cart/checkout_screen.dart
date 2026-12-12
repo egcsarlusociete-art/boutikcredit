@@ -63,6 +63,16 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       final userData = userSnap.data() as Map<String, dynamic>;
       final creditCatId = userData['creditCat'] ?? 'A';
 
+      // Verrou : 20 parrainages cumules (10 000 F gagnes) avant toute commande
+      final parrainages = ((userData['parrainagesCumules'] ?? 0) as num).toInt();
+      if (parrainages < 20) {
+        throw Exception(
+          'Commande verrouillée.\n'
+          'Pour commander, vous devez d abord gagner 10 000 F de parrainage (20 filleuls).\n'
+          'Vos parrainages : $parrainages / 20.'
+        );
+      }
+
       // Récupérer la catégorie
       final cat = cc.kCategories.firstWhere((c) => c.id == creditCatId, orElse: () => cc.kCategories.first);
 

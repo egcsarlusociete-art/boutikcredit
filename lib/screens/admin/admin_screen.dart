@@ -450,6 +450,7 @@ class _AdminScreenState extends ConsumerState<AdminScreen> with SingleTickerProv
                       final parrainColl = parrainSnap.exists ? 'users' : 'vendeurs';
                       await FirebaseFirestore.instance.collection(parrainColl).doc(referrerId).update({
                         'totalReferrals': FieldValue.increment(-1),
+                        'parrainagesCumules': FieldValue.increment(-1),
                         'bonus': FieldValue.increment(-500),
                         'bonusReferral': FieldValue.increment(-500),
                         'totalEarnings': FieldValue.increment(-500),
@@ -472,6 +473,7 @@ class _AdminScreenState extends ConsumerState<AdminScreen> with SingleTickerProv
                           final pColl = pSnap.exists ? 'users' : 'vendeurs';
                           await FirebaseFirestore.instance.collection(pColl).doc(parrainId).update({
                             'totalReferrals': FieldValue.increment(-1),
+                            'parrainagesCumules': FieldValue.increment(-1),
                             'bonus': FieldValue.increment(-500),
                             'bonusReferral': FieldValue.increment(-500),
                             'totalEarnings': FieldValue.increment(-500),

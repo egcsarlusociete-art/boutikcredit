@@ -166,6 +166,7 @@ class FirestoreService {
       'totalEarnings': FieldValue.increment(500),
       'bonusReferral': FieldValue.increment(500),
       'totalReferrals': FieldValue.increment(1),
+      'parrainagesCumules': FieldValue.increment(1),
     });
     await _db.collection('bonusHistory').add({
       'userId': referrerId, 'type': 'referral', 'amount': 500,

@@ -16,6 +16,7 @@ class UserModel {
   final double bonusCashback;
   final int totalOrders;
   final int totalReferrals;
+  final int parrainagesCumules;
   final String referralCode;
   final String creditCat;
   final int articlesCount;
@@ -39,6 +40,7 @@ class UserModel {
     this.bonusCashback = 0,
     this.totalOrders = 0,
     this.totalReferrals = 0,
+    this.parrainagesCumules = 0,
     this.referralCode = '',
     this.creditCat = 'A',
     this.articlesCount = 0,
@@ -65,6 +67,7 @@ class UserModel {
       bonusCashback: (d['bonusCashback'] ?? 0).toDouble(),
       totalOrders: (d['totalOrders'] ?? 0).toInt(),
       totalReferrals: (d['totalReferrals'] ?? 0).toInt(),
+      parrainagesCumules: (d['parrainagesCumules'] ?? 0).toInt(),
       referralCode: d['referralCode'] ?? '',
       creditCat: d['creditCat'] ?? 'A',
       articlesCount: (d['articlesCount'] ?? 0).toInt(),
