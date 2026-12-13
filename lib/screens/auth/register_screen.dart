@@ -166,7 +166,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
           const SizedBox(height: 14),
           EgcTextField(
             label: 'Code parrain (optionnel)',
-            hint: 'Ex: EGCADMIN',
+            hint: 'Code de votre parrain',
             controller: _refC,
             textInputAction: TextInputAction.done,
           ),

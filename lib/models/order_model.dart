@@ -162,10 +162,13 @@ class ReferralModel {
   final String refereeId;
   final String name;
   final DateTime? createdAt;
+  final bool actif; // filleul active : son abonnement est regle
+  final bool supprime; // le compte du filleul a ete supprime
 
   const ReferralModel({
     required this.id, required this.referrerId,
     required this.refereeId, required this.name, this.createdAt,
+    this.actif = false, this.supprime = false,
   });
 
   factory ReferralModel.fromFirestore(DocumentSnapshot doc) {
@@ -174,6 +177,8 @@ class ReferralModel {
       id: doc.id, referrerId: d['referrerId'] ?? '',
       refereeId: d['referredId'] ?? '', name: d['name'] ?? '',
       createdAt: (d['createdAt'] as Timestamp?)?.toDate(),
+      actif: d['activatedAt'] != null,
+      supprime: d['compteSupprime'] == true,
     );
   }
 }

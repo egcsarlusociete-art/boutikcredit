@@ -126,17 +126,30 @@ class ReferralScreen extends ConsumerWidget {
               // Statistiques
               Row(children: [
                 Expanded(child: _statCard('👥', referralsAsync.when(
-                  data: (r) => '${r.length}',
+                  data: (r) => '${r.where((x) => !x.supprime).length}',
                   loading: () => '...',
                   error: (_, __) => '0',
                 ), 'Filleuls')),
                 const SizedBox(width: 12),
                 Expanded(child: _statCard('💰', fmtPrice(referralsAsync.when(
-                  data: (r) => r.length * 500.0,
+                  data: (r) => r.where((x) => x.actif).length * 500.0,
                   loading: () => 0.0,
                   error: (_, __) => 0.0,
-                )), 'Gains parrainage')),
+                )), 'Gains validés')),
               ]),
+              referralsAsync.maybeWhen(
+                data: (r) {
+                  final attente = r.where((x) => !x.actif && !x.supprime).length * 500.0;
+                  if (attente <= 0) return const SizedBox.shrink();
+                  return Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      '${fmtPrice(attente)} en attente : ils deviendront retirables quand ces filleuls auront activé leur compte.',
+                      style: const TextStyle(fontSize: 12, color: EgcColors.ink3)),
+                  );
+                },
+                orElse: () => const SizedBox.shrink(),
+              ),
 
               const SizedBox(height: 16),
 
@@ -144,7 +157,8 @@ class ReferralScreen extends ConsumerWidget {
               referralsAsync.when(
                 loading: () => const Center(child: CircularProgressIndicator(color: EgcColors.primary)),
                 error: (_, __) => const SizedBox.shrink(),
-                data: (referrals) {
+                data: (tous) {
+                  final referrals = tous.where((x) => !x.supprime).toList();
                   if (referrals.isEmpty) return Container(
                     padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(color: EgcColors.bg2, borderRadius: EgcRadius.mdBorder, border: Border.all(color: EgcColors.line)),
@@ -168,7 +182,9 @@ class ReferralScreen extends ConsumerWidget {
                         String statut = 'En attente';
                         Color statutColor = EgcColors.primary;
                         Color statutBg = EgcColors.primaryBg;
-                        if (snap.hasData && snap.data!.exists) {
+                        if (r.actif) {
+                          statut = 'Validé ✓'; statutColor = EgcColors.ok; statutBg = EgcColors.okBg;
+                        } else if (snap.hasData && snap.data!.exists) {
                           final ps = (snap.data!.data() as Map<String, dynamic>?)?['planStatus'] ?? 'pending';
                           if (ps == 'active') { statut = 'Validé ✓'; statutColor = EgcColors.ok; statutBg = EgcColors.okBg; }
                           else if (ps == 'suspended') { statut = 'Refusé'; statutColor = EgcColors.err; statutBg = const Color(0xFFFEE2E2); }
@@ -191,8 +207,8 @@ class ReferralScreen extends ConsumerWidget {
                                 child: Text(statut, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: statutColor))),
                             ])),
                             Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                              decoration: BoxDecoration(color: EgcColors.okBg, borderRadius: EgcRadius.pill),
-                              child: const Text('+500 F', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: EgcColors.ok))),
+                              decoration: BoxDecoration(color: r.actif ? EgcColors.okBg : EgcColors.primaryBg, borderRadius: EgcRadius.pill),
+                              child: Text(r.actif ? '+500 F' : '500 F', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: r.actif ? EgcColors.ok : EgcColors.primary))),
                           ]),
                         );
                       },
