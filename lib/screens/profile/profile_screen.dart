@@ -126,27 +126,27 @@ class ProfileScreen extends ConsumerWidget {
               );
               launchUrl(Uri.parse('https://wa.me/2250152372300?text=${msg}'));
             }),
-            _menuItem(Icons.delete_forever_outlined, 'Supprimer mon compte', 'Action irréversible', () async {
+            _menuItem(Icons.delete_forever_outlined, 'Demander la suppression de mon compte', 'Traitée par notre équipe', () async {
               final ok = await showDialog<bool>(context: context, builder: (dialogContext) => AlertDialog(
-                title: const Text('Supprimer le compte'),
-                content: const Text('Cette action est irréversible. Toutes vos données seront supprimées. Voulez-vous continuer ?'),
+                title: const Text('Demander la suppression'),
+                content: const Text('Votre demande sera envoyée à EGC-SARLU par WhatsApp. Votre compte sera supprimé après vérification par notre équipe. Voulez-vous continuer ?'),
                 actions: [
                   TextButton(onPressed: () => Navigator.of(dialogContext).pop(false), child: const Text('Annuler')),
                   TextButton(onPressed: () => Navigator.of(dialogContext).pop(true),
-                    child: const Text('Supprimer', style: TextStyle(color: EgcColors.err))),
+                    child: const Text('Envoyer la demande', style: TextStyle(color: EgcColors.err))),
                 ],
               ));
               if (ok == true) {
-                try {
-                  final uid = AuthService().uid;
-                  if (uid != null) {
-                    await FirebaseFirestore.instance.collection('users').doc(uid).delete();
-                  }
-                  await AuthService().signOut();
-                  if (context.mounted) showSnack(context, 'Compte supprimé avec succès');
-                } catch (e) {
-                  if (context.mounted) showSnack(context, 'Erreur : reconnectez-vous et réessayez', isError: true);
-                }
+                final msg = Uri.encodeComponent(
+                  'Bonjour EGC-SARLU,\n\n'
+                  '*DEMANDE DE SUPPRESSION DE COMPTE*\n'
+                  '• Nom : ${user.name}\n'
+                  '• Email : ${user.email}\n'
+                  '• Téléphone : ${user.phone}\n'
+                  '• Plan : ${user.plan == 'seller' ? 'Vendeur' : 'Client'}\n\n'
+                  'Je demande la suppression définitive de mon compte BoutikCredit.'
+                );
+                launchUrl(Uri.parse('https://wa.me/2250152372300?text=${msg}'));
               }
             }, textColor: EgcColors.err),
             _menuItem(Icons.logout, 'Déconnexion', 'Fermer la session', () async {
