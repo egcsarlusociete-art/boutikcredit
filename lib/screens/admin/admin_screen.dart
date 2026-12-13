@@ -252,6 +252,7 @@ class _AdminScreenState extends ConsumerState<AdminScreen> with SingleTickerProv
                     await FirebaseFirestore.instance.collection('vendeurs').doc(v.uid).update({
                       'planStatus': 'active', 'activatedAt': FieldValue.serverTimestamp()
                     });
+                    await FirestoreService().markReferralActivated(v.uid);
                     if (context.mounted) showSnack(context, 'Vendeur active');
                   }),
                 const SizedBox(height: 6),
@@ -353,6 +354,7 @@ class _AdminScreenState extends ConsumerState<AdminScreen> with SingleTickerProv
                   await FirebaseFirestore.instance.collection('users').doc(uid).update({
                     'planStatus': 'active', 'activatedAt': FieldValue.serverTimestamp()
                   });
+                  await FirestoreService().markReferralActivated(uid);
                   await FirebaseFirestore.instance.collection('notifications').add({
                     'userId': uid, 'type': 'welcome', 'read': false,
                     'title': 'Compte activé ✅',
@@ -450,7 +452,7 @@ class _AdminScreenState extends ConsumerState<AdminScreen> with SingleTickerProv
                       final parrainColl = parrainSnap.exists ? 'users' : 'vendeurs';
                       await FirebaseFirestore.instance.collection(parrainColl).doc(referrerId).update({
                         'totalReferrals': FieldValue.increment(-1),
-                        'parrainagesCumules': FieldValue.increment(-1),
+                        if (ref.data()['activatedAt'] != null) 'parrainagesCumules': FieldValue.increment(-1),
                         'bonus': FieldValue.increment(-500),
                         'bonusReferral': FieldValue.increment(-500),
                         'totalEarnings': FieldValue.increment(-500),
@@ -473,7 +475,6 @@ class _AdminScreenState extends ConsumerState<AdminScreen> with SingleTickerProv
                           final pColl = pSnap.exists ? 'users' : 'vendeurs';
                           await FirebaseFirestore.instance.collection(pColl).doc(parrainId).update({
                             'totalReferrals': FieldValue.increment(-1),
-                            'parrainagesCumules': FieldValue.increment(-1),
                             'bonus': FieldValue.increment(-500),
                             'bonusReferral': FieldValue.increment(-500),
                             'totalEarnings': FieldValue.increment(-500),

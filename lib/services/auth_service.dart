@@ -85,7 +85,6 @@ class AuthService {
             'totalEarnings': FieldValue.increment(500),
             'bonusReferral': FieldValue.increment(500),
             'totalReferrals': FieldValue.increment(1),
-            'parrainagesCumules': FieldValue.increment(1),
           });
           // Historique bonus parrain
           await _db.collection('bonusHistory').add({

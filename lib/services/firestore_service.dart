@@ -166,7 +166,6 @@ class FirestoreService {
       'totalEarnings': FieldValue.increment(500),
       'bonusReferral': FieldValue.increment(500),
       'totalReferrals': FieldValue.increment(1),
-      'parrainagesCumules': FieldValue.increment(1),
     });
     await _db.collection('bonusHistory').add({
       'userId': referrerId, 'type': 'referral', 'amount': 500,
@@ -240,8 +239,7 @@ class FirestoreService {
       });
       return;
     }
-    // Approuver le retrait
-    await _db.collection('withdrawals').doc(id).update({'status': 'approved', 'approvedAt': FieldValue.serverTimestamp()});
+    // (le retrait est approuvé plus bas, après la vérification des filleuls actifs)
     
     // Calculer le nombre de filleuls à supprimer (1 filleul = 500 F)
     final nbFilleuls = (amount / 500).floor();
@@ -267,6 +265,9 @@ class FirestoreService {
       throw Exception('Pas assez de filleuls actifs (${activeRefs.length}/$nbFilleuls requis)');
     }
     
+    // Tout est vérifié : on approuve le retrait
+    await _db.collection('withdrawals').doc(id).update({'status': 'approved', 'approvedAt': FieldValue.serverTimestamp()});
+
     // Supprimer les filleuls et leur bonusHistory
     for (final ref in activeRefs) {
       await _db.collection('referrals').doc(ref.id).delete();
@@ -288,6 +289,22 @@ class FirestoreService {
 
   Future<void> adminRejectWithdrawal(String id, String userId, double amount) async {
     await _db.collection('withdrawals').doc(id).update({'status': 'rejected', 'rejectedAt': FieldValue.serverTimestamp()});
+  }
+
+  /// Parrainage validé : à l'activation du compte du filleul, on marque sa fiche de parrainage
+  /// et on ajoute 1 au compteur du parrain, une seule fois par filleul.
+  Future<void> markReferralActivated(String filleulUid) async {
+    final snap = await _db.collection('referrals').where('referredId', isEqualTo: filleulUid).get();
+    for (final r in snap.docs) {
+      if (r.data()['activatedAt'] != null) continue;
+      final referrerId = (r.data()['referrerId'] ?? '').toString();
+      if (referrerId.isEmpty) continue;
+      final coll = await _getUserColl(referrerId);
+      final batch = _db.batch();
+      batch.update(r.reference, {'activatedAt': FieldValue.serverTimestamp()});
+      batch.update(_db.collection(coll).doc(referrerId), {'parrainagesCumules': FieldValue.increment(1)});
+      await batch.commit();
+    }
   }
 
   Future<void> adminActivateUser(String id, String coll) async {

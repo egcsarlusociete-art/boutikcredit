@@ -26,10 +26,12 @@ class _WithdrawalScreenState extends ConsumerState<WithdrawalScreen> {
   String? _operator;
   String _type = 'referral'; // 'referral' ou 'cashback'
   bool _loading = false;
+  int _filleulsActifs = 0; // filleuls dont le compte est activé et dont le bonus n'est pas encore retiré
 
   @override
   void initState() {
     super.initState();
+    _chargerFilleulsActifs();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final user = ref.read(userDataProvider).valueOrNull;
       if (user != null) {
@@ -39,13 +41,25 @@ class _WithdrawalScreenState extends ConsumerState<WithdrawalScreen> {
     });
   }
 
+  Future<void> _chargerFilleulsActifs() async {
+    try {
+      final uid = FirebaseAuth.instance.currentUser?.uid;
+      if (uid == null) return;
+      final snap = await FirebaseFirestore.instance.collection('referrals').where('referrerId', isEqualTo: uid).get();
+      final n = snap.docs.where((d) => d.data()['activatedAt'] != null).length;
+      if (mounted) setState(() => _filleulsActifs = n);
+    } catch (_) {}
+  }
+
   @override
   void dispose() { _amtC.dispose(); _accC.dispose(); _nameC.dispose(); super.dispose(); }
 
   // Le bonus de bienvenue (500 F) n'est jamais retirable : on le retire du montant retirable
   double _retirableParrainage(UserModel? u) {
     final v = (u?.bonusReferral ?? 0) - 500;
-    return v > 0 ? v : 0.0;
+    final plafond = v > 0 ? v : 0.0;
+    final parFilleuls = _filleulsActifs * 500.0;
+    return plafond < parFilleuls ? plafond : parFilleuls;
   }
 
   Future<void> _submit(UserModel? user) async {
@@ -53,7 +67,7 @@ class _WithdrawalScreenState extends ConsumerState<WithdrawalScreen> {
     if (_type == 'referral') {
       if (amt < 1000) { showSnack(context, 'Montant minimum : 1 000 F CFA (2 filleuls actifs)', isError: true); return; }
       if (amt % 500 != 0) { showSnack(context, 'Le montant doit être un multiple de 500 F CFA', isError: true); return; }
-      if (amt > _retirableParrainage(user)) { showSnack(context, 'Montant retirable insuffisant : les 500 F de bienvenue ne sont pas retirables', isError: true); return; }
+      if (amt > _retirableParrainage(user)) { showSnack(context, 'Montant retirable insuffisant : seuls les filleuls dont le compte est activé comptent', isError: true); return; }
     } else {
       if (amt < 500) { showSnack(context, 'Montant minimum : 500 F CFA', isError: true); return; }
       if (amt > (user?.bonusCashback ?? 0)) { showSnack(context, 'Cashback insuffisant', isError: true); return; }
@@ -113,7 +127,7 @@ class _WithdrawalScreenState extends ConsumerState<WithdrawalScreen> {
               ]),
               const SizedBox(height: 8),
               Text('Retirable (parrainage) : ${fmtPrice(_retirableParrainage(user))}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: EgcColors.primary)),
-              const Text('Les 500 F du bonus de bienvenue ne sont pas retirables.', style: TextStyle(fontSize: 12, color: EgcColors.ink3)),
+              const Text("Le bonus d'un filleul devient retirable quand son compte est activé. Les 500 F de bienvenue ne sont pas retirables.", style: TextStyle(fontSize: 12, color: EgcColors.ink3)),
               const Text('Retrait minimum : 1 000 F CFA (1 filleul = 500 F)', style: TextStyle(fontSize: 12, color: EgcColors.ink3)),
             ])),
           const SizedBox(height: 16),
