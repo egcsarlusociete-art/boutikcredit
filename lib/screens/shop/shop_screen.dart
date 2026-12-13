@@ -42,11 +42,47 @@ class CartNotifier extends StateNotifier<List<CartItem>> {
       final list = (jsonDecode(raw) as List).map((m) => CartItem.fromMap(Map<String,dynamic>.from(m))).toList();
       state = list;
     }
+    _ecouterCompte();
+  }
+
+  Future<void> _saveLocal() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('egc_cart_${FirebaseAuth.instance.currentUser?.uid ?? "guest"}', jsonEncode(state.map((i) => i.toMap()).toList()));
   }
 
   Future<void> _save() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('egc_cart_${FirebaseAuth.instance.currentUser?.uid ?? "guest"}', jsonEncode(state.map((i) => i.toMap()).toList()));
+    await _saveLocal();
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return;
+    try {
+      await FirebaseFirestore.instance.collection('carts').doc(uid).set({
+        'items': state.map((i) => i.toMap()).toList(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    } catch (_) {}
+  }
+
+  // Le panier est enregistre dans le compte : on le retrouve sur tous les appareils.
+  dynamic _cartSub;
+
+  void _ecouterCompte() {
+    _cartSub?.cancel();
+    _cartSub = null;
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return;
+    _cartSub = FirebaseFirestore.instance.collection('carts').doc(uid).snapshots().listen((snap) {
+      if (!mounted || snap.metadata.hasPendingWrites) return;
+      if (FirebaseAuth.instance.currentUser?.uid != uid) return;
+      if (!snap.exists) {
+        // Premier passage : on envoie le panier de cet appareil, s'il y en a un.
+        if (state.isNotEmpty) _save();
+        return;
+      }
+      final raw = snap.data()?['items'];
+      if (raw is! List) return;
+      state = raw.map((m) => CartItem.fromMap(Map<String, dynamic>.from(m as Map))).toList();
+      _saveLocal();
+    }, onError: (_) {});
   }
 
   void add(ArticleModel a) {
