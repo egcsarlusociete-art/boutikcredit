@@ -422,16 +422,28 @@ class _AdminScreenState extends ConsumerState<AdminScreen> with SingleTickerProv
                     // Chercher referral par referredId OU referredId different
                     final refSnap = await FirebaseFirestore.instance.collection('referrals')
                         .where('referredId', isEqualTo: uid).get();
+                    // Filleul deja active : son abonnement est regle, le parrain garde ses 500 F
+                    final parrainsGardes = refSnap.docs
+                        .where((r) => r.data()['activatedAt'] != null)
+                        .map((r) => (r.data()['referrerId'] ?? '').toString())
+                        .toSet();
                     // Chercher aussi par nom dans tous les referrals
                     final allRefs = await FirebaseFirestore.instance.collection('referrals').get();
                     for (final ref in allRefs.docs) {
-                      if ((ref.data()['name'] ?? '').toString() == name ||
-                          (ref.data()['referredId'] ?? '') == uid) {
+                      if (ref.data()['activatedAt'] == null &&
+                          ((ref.data()['name'] ?? '').toString() == name ||
+                          (ref.data()['referredId'] ?? '') == uid)) {
                         await ref.reference.delete();
                       }
                     }
                     for (final ref in refSnap.docs) {
                       final referrerId = ref.data()['referrerId'] ?? '';
+                      if (ref.data()['activatedAt'] != null) {
+                        // Compte supprime mais abonnement deja regle : le parrain garde son bonus et son compteur.
+                        // On garde la fiche (droit de retrait), marquee et masquee de la liste.
+                        await ref.reference.update({'compteSupprime': true});
+                        continue;
+                      }
                       await ref.reference.delete();
                       // Supprimer bonusHistory parrain lie par nom
                       final bonusParrainSnap = await FirebaseFirestore.instance
@@ -452,7 +464,6 @@ class _AdminScreenState extends ConsumerState<AdminScreen> with SingleTickerProv
                       final parrainColl = parrainSnap.exists ? 'users' : 'vendeurs';
                       await FirebaseFirestore.instance.collection(parrainColl).doc(referrerId).update({
                         'totalReferrals': FieldValue.increment(-1),
-                        if (ref.data()['activatedAt'] != null) 'parrainagesCumules': FieldValue.increment(-1),
                         'bonus': FieldValue.increment(-500),
                         'bonusReferral': FieldValue.increment(-500),
                         'totalEarnings': FieldValue.increment(-500),
@@ -468,6 +479,9 @@ class _AdminScreenState extends ConsumerState<AdminScreen> with SingleTickerProv
                     for (final b in allParrainBonus.docs) {
                       if ((b.data()['label'] ?? '').toString().contains(name)) {
                         final parrainId = b.data()['userId'] ?? '';
+                        if (parrainsGardes.contains(parrainId)) {
+                          continue; // bonus conserve (filleul active)
+                        }
                         await b.reference.delete();
                         // Decrementer solde parrain
                         if (parrainId.isNotEmpty) {

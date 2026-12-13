@@ -151,7 +151,10 @@ class FirestoreService {
       .where('referrerId', isEqualTo: uid)
       .orderBy('createdAt', descending: true)
       .snapshots()
-      .map((s) => s.docs.map(ReferralModel.fromFirestore).toList());
+      .map((s) => s.docs
+          .where((d) => d.data()['compteSupprime'] != true)
+          .map(ReferralModel.fromFirestore)
+          .toList());
 
   Future<void> registerReferral({
     required String referrerId, required String refereeId, required String refereeName,
