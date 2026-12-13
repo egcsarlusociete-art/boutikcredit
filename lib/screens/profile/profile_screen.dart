@@ -136,7 +136,7 @@ class ProfileScreen extends ConsumerWidget {
                     child: const Text('Envoyer la demande', style: TextStyle(color: EgcColors.err))),
                 ],
               ));
-              if (ok == true) {
+              if (ok == true && user != null) {
                 final msg = Uri.encodeComponent(
                   'Bonjour EGC-SARLU,\n\n'
                   '*DEMANDE DE SUPPRESSION DE COMPTE*\n'
