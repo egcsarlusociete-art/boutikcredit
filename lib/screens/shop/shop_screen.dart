@@ -19,7 +19,21 @@ import 'dart:convert';
 final cartProvider = StateNotifierProvider<CartNotifier, List<CartItem>>((ref) => CartNotifier());
 
 class CartNotifier extends StateNotifier<List<CartItem>> {
-  CartNotifier() : super([]) { _load(); }
+  String? _uid;
+
+  CartNotifier() : super([]) {
+    _uid = FirebaseAuth.instance.currentUser?.uid;
+    _load();
+    // Le panier suit le compte connecte : rechargement a chaque changement
+    // de compte (connexion, inscription, deconnexion).
+    FirebaseAuth.instance.authStateChanges().listen((u) {
+      if (!mounted) return;
+      if (u?.uid != _uid) {
+        _uid = u?.uid;
+        reload();
+      }
+    });
+  }
 
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
