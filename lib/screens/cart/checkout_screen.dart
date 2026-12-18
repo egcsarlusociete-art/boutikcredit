@@ -61,7 +61,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       if (!userSnap.exists) userSnap = await FirebaseFirestore.instance.collection('vendeurs').doc(uid).get();
       if (!userSnap.exists) throw Exception('Compte introuvable');
       final userData = userSnap.data() as Map<String, dynamic>;
-      final creditCatId = userData['creditCat'] ?? 'A';
+      final creditCatId = userData['creditCat'] ?? 'A1';
 
       // Verrou : 20 parrainages cumules (10 000 F gagnes) avant toute commande
       final parrainages = ((userData['parrainagesCumules'] ?? 0) as num).toInt();
@@ -157,7 +157,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     final total = cart.fold(0.0, (s, i) => s + i.total);
     // Récupérer la catégorie de l'utilisateur
     final userAsync = ref.watch(userDataProvider);
-    final creditCatId = userAsync.valueOrNull?.creditCat ?? 'A';
+    final creditCatId = userAsync.valueOrNull?.creditCat ?? 'A1';
     final cat = cc.kCategories.firstWhere((c) => c.id == creditCatId, orElse: () => cc.kCategories.first);
     // Durée selon catégorie - calculée sur le total du panier
     final dureeJours = cat.dureeJours;

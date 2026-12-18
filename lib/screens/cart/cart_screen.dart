@@ -21,7 +21,7 @@ class CartScreen extends ConsumerWidget {
     final total = cart.fold(0.0, (s, i) => s + i.total);
     final cashback = cart.fold(0.0, (s, i) => s + i.cashbackTotal);
     final user = ref.watch(userDataProvider).valueOrNull;
-    final creditCatId = user?.creditCat ?? 'A';
+    final creditCatId = user?.creditCat ?? 'A1';
     final cat = cc.kCategories.firstWhere((c) => c.id == creditCatId, orElse: () => cc.kCategories.first);
     final plafondMin = cat.plafond * 0.75;
     final progress = (total / plafondMin).clamp(0.0, 1.0);

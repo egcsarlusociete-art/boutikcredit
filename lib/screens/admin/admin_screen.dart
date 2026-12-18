@@ -290,7 +290,7 @@ class _AdminScreenState extends ConsumerState<AdminScreen> with SingleTickerProv
           final phone = d['phone'] ?? '';
           final city = d['city'] ?? '';
           final status = d['planStatus'] ?? 'pending';
-          final creditCat = d['creditCat'] ?? 'A';
+          final creditCat = d['creditCat'] ?? 'A1';
           final bonus = (d['bonus'] ?? 0).toDouble();
           final referredBy = d['referredBy'] ?? '';
           final createdAt = (d['createdAt'] as Timestamp?)?.toDate();
@@ -939,7 +939,7 @@ class _AdminScreenState extends ConsumerState<AdminScreen> with SingleTickerProv
           final ville = d['city'] ?? '';
           final plan = d['plan'] == 'seller' ? 'Vendeur' : 'Client';
           final statut = d['planStatus'] == 'active' ? 'Actif' : 'En attente';
-          final cat = d['creditCat'] ?? 'A';
+          final cat = d['creditCat'] ?? 'A1';
           final refCode = d['referralCode'] ?? '';
           final plafonds = {'A':'100 000','B':'200 000','C':'300 000','D':'400 000','E':'500 000','F':'600 000','G':'700 000','H':'800 000','I':'900 000','J':'1 000 000'};
           final montant = fmtPrice(subtotal);

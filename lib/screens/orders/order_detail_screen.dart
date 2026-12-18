@@ -199,7 +199,7 @@ class OrderDetailScreen extends ConsumerWidget {
               final total = order.subtotal * 1.15; // avec 15% intérêts
               // Durée selon catégorie utilisateur
               final userAsync = ref.watch(userDataProvider);
-              final creditCatId = userAsync.valueOrNull?.creditCat ?? 'A';
+              final creditCatId = userAsync.valueOrNull?.creditCat ?? 'A1';
               final cat = cc.kCategories.firstWhere((c) => c.id == creditCatId, orElse: () => cc.kCategories.first);
               final dureeJours = cat.dureeJours;
               final dureeWeeks = (cat.dureeJours / 7).ceil();

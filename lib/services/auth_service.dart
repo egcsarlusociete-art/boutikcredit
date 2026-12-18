@@ -22,7 +22,7 @@ class AuthService {
     required String phone,
     required String city,
     required String plan,
-    String creditCat = 'A',
+    String creditCat = 'A1',
     String referralCode = '',
     String shopName = '',
     String location = '',

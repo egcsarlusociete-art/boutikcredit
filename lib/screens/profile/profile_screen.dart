@@ -190,7 +190,7 @@ class ProfileScreen extends ConsumerWidget {
 
   void _showChangeCat(BuildContext context, user) {
     if (user == null) return;
-    String selectedCat = user.creditCat ?? 'A';
+    String selectedCat = user.creditCat ?? 'A1';
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
