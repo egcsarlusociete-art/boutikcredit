@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -175,6 +176,6 @@ String? validatePassword(String? v) {
 
 String generateReferralCode() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  final code = List.generate(6, (i) => chars[(DateTime.now().microsecond + i * 37) % chars.length]);
-  return 'EGC${code.join()}';
+  final rnd = Random.secure();
+  return 'EGC' + List.generate(6, (_) => chars[rnd.nextInt(chars.length)]).join();
 }

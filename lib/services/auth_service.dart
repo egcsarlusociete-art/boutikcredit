@@ -32,79 +32,94 @@ class AuthService {
     final uid = cred.user!.uid;
     final collection = plan == 'seller' ? 'vendeurs' : 'users';
     final expiry = DateTime.now().add(const Duration(days: 365));
-    final data = {
-      'uid': uid, 'name': name.trim(), 'email': email.trim(),
-      'phone': phone.trim(), 'city': city, 'plan': plan,
-      'planStatus': 'pending', 'planExpiry': expiry.toIso8601String(),
-      'bonus': 500.0, 'totalEarnings': 500.0, 'cashbacks': 0.0,
-      'bonusReferral': 500.0, 'bonusCashback': 0.0,
-      'totalOrders': 0, 'totalReferrals': 0, 'parrainagesCumules': 0,
-      'referralCode': generateReferralCode(),
-      'creditCat': creditCat,
-      'referredBy': referralCode.isNotEmpty ? referralCode : null,
-      'cgvAccepted': false,
-      'createdAt': FieldValue.serverTimestamp(),
-    };
-    if (plan == 'seller') {
-      data['shopName'] = shopName.isNotEmpty ? shopName : name;
-      data['location'] = location;
-      data['articlesCount'] = 0;
-    }
-    await _db.collection(collection).doc(uid).set(data);
-    await _db.collection('bonusHistory').add({
-      'userId': uid, 'type': 'welcome', 'amount': 500,
-      'label': 'Bonus de bienvenue BoutikCredit',
-      'createdAt': FieldValue.serverTimestamp(),
-    });
-
-    // Créditer le parrain si code parrain fourni
-    if (referralCode.isNotEmpty) {
-      try {
-        // Chercher le parrain dans users et vendeurs
-        final usersSnap = await _db.collection('users')
-            .where('referralCode', isEqualTo: referralCode).limit(1).get();
-        final vendeursSnap = await _db.collection('vendeurs')
-            .where('referralCode', isEqualTo: referralCode).limit(1).get();
-
-        DocumentSnapshot? parrain;
-        String? parrainCollection;
-
-        if (usersSnap.docs.isNotEmpty) {
-          parrain = usersSnap.docs.first;
-          parrainCollection = 'users';
-        } else if (vendeursSnap.docs.isNotEmpty) {
-          parrain = vendeursSnap.docs.first;
-          parrainCollection = 'vendeurs';
-        }
-
-        if (parrain != null && parrainCollection != null) {
-          final parrainId = parrain.id;
-          // Créditer 500F au parrain
-          await _db.collection(parrainCollection).doc(parrainId).update({
-            'bonus': FieldValue.increment(500),
-            'totalEarnings': FieldValue.increment(500),
-            'bonusReferral': FieldValue.increment(500),
-            'totalReferrals': FieldValue.increment(1),
-          });
-          // Historique bonus parrain
-          await _db.collection('bonusHistory').add({
-            'userId': parrainId,
-            'type': 'referral',
-            'amount': 500,
-            'label': 'Parrainage de ${name.trim()}',
-            'createdAt': FieldValue.serverTimestamp(),
-          });
-          // Enregistrer le parrainage
-          await _db.collection('referrals').add({
-            'referrerId': parrainId,
-            'referredId': uid,
-            'name': name.trim(),
-            'createdAt': FieldValue.serverTimestamp(),
-          });
-        }
-      } catch (e) {
-        // Silencieux si parrain non trouvé
+    try {
+      final data = {
+        'uid': uid, 'name': name.trim(), 'email': email.trim(),
+        'phone': phone.trim(), 'city': city, 'plan': plan,
+        'planStatus': 'pending', 'planExpiry': expiry.toIso8601String(),
+        'bonus': 500.0, 'totalEarnings': 500.0, 'cashbacks': 0.0,
+        'bonusReferral': 500.0, 'bonusCashback': 0.0,
+        'totalOrders': 0, 'totalReferrals': 0, 'parrainagesCumules': 0,
+        'referralCode': await _codeUnique(),
+        'creditCat': creditCat,
+        'referredBy': referralCode.isNotEmpty ? referralCode : null,
+        'cgvAccepted': false,
+        'createdAt': FieldValue.serverTimestamp(),
+      };
+      if (plan == 'seller') {
+        data['shopName'] = shopName.isNotEmpty ? shopName : name;
+        data['location'] = location;
+        data['articlesCount'] = 0;
       }
+      await _db.collection(collection).doc(uid).set(data);
+    } catch (e) {
+      // Aucun compte Auth orphelin si le profil n'a pas pu etre cree
+      try { await cred.user!.delete(); } catch (_) {}
+      rethrow;
+    }
+    try {
+      await _db.collection('bonusHistory').add({
+        'userId': uid, 'type': 'welcome', 'amount': 500,
+        'label': 'Bonus de bienvenue BoutikCredit',
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    } catch (_) {}
+    if (referralCode.isNotEmpty) {
+      await _crediterParrain(uid, name.trim(), referralCode);
+    }
+  }
+
+  /// Genere un code de parrainage qui n'existe pas encore (5 essais).
+  Future<String> _codeUnique() async {
+    var code = generateReferralCode();
+    for (var i = 0; i < 5; i++) {
+      try {
+        final u = await _db.collection('users')
+            .where('referralCode', isEqualTo: code).limit(1).get();
+        final v = await _db.collection('vendeurs')
+            .where('referralCode', isEqualTo: code).limit(1).get();
+        if (u.docs.isEmpty && v.docs.isEmpty) return code;
+      } catch (_) {
+        return code;
+      }
+      code = generateReferralCode();
+    }
+    return code;
+  }
+
+  /// Credite le parrain en UN lot : tout passe ou rien ne passe.
+  Future<void> _crediterParrain(String uid, String nom, String code) async {
+    try {
+      var coll = 'users';
+      var snap = await _db.collection('users')
+          .where('referralCode', isEqualTo: code).limit(1).get();
+      if (snap.docs.isEmpty) {
+        coll = 'vendeurs';
+        snap = await _db.collection('vendeurs')
+            .where('referralCode', isEqualTo: code).limit(1).get();
+      }
+      if (snap.docs.isEmpty) return;
+      final parrainId = snap.docs.first.id;
+      if (parrainId == uid) return;
+      final batch = _db.batch();
+      batch.update(_db.collection(coll).doc(parrainId), {
+        'bonus': FieldValue.increment(500),
+        'totalEarnings': FieldValue.increment(500),
+        'bonusReferral': FieldValue.increment(500),
+        'totalReferrals': FieldValue.increment(1),
+      });
+      batch.set(_db.collection('bonusHistory').doc(), {
+        'userId': parrainId, 'type': 'referral', 'amount': 500,
+        'label': 'Parrainage de $nom',
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      batch.set(_db.collection('referrals').doc(), {
+        'referrerId': parrainId, 'referredId': uid, 'name': nom,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      await batch.commit();
+    } catch (_) {
+      // Le compte est cree : un echec de parrainage n'annule pas l'inscription.
     }
   }
 
