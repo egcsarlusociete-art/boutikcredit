@@ -222,73 +222,82 @@ class FirestoreService {
   }
 
   Future<void> adminApproveWithdrawal(String id, String userId, double amount) async {
-    // Retrait de type cashback : déduit du portefeuille cashback uniquement
-    final wSnap = await _db.collection('withdrawals').doc(id).get();
-    final wType = (wSnap.data()?['type'] ?? 'referral').toString();
-    if (wType == 'cashback') {
-      final cColl = await _getUserColl(userId);
-      final cSnap = await _db.collection(cColl).doc(userId).get();
-      final dispo = ((cSnap.data()?['bonusCashback'] ?? 0) as num).toDouble();
-      if (amount > dispo) {
-        throw Exception('Cashback insuffisant (${dispo.toStringAsFixed(0)} F disponibles)');
-      }
-      await _db.collection('withdrawals').doc(id).update({'status': 'approved', 'approvedAt': FieldValue.serverTimestamp()});
-      await _db.collection(cColl).doc(userId).update({
-        'bonus': FieldValue.increment(-amount),
-        'bonusCashback': FieldValue.increment(-amount),
+    final wRef = _db.collection('withdrawals').doc(id);
+    final w = (await wRef.get()).data();
+    if (w == null) throw Exception('Retrait introuvable');
+    if ((w['status'] ?? 'pending') != 'pending') throw Exception('Retrait deja traite');
+    final montant = ((w['amount'] ?? amount) as num).toDouble();
+    final coll = await _getUserColl(userId);
+    final uRef = _db.collection(coll).doc(userId);
+    final approuve = <String, dynamic>{'status': 'approved', 'approvedAt': FieldValue.serverTimestamp()};
+    if ((w['type'] ?? 'referral').toString() == 'cashback') {
+      await _db.runTransaction((tx) async {
+        final ws = await tx.get(wRef);
+        final us = await tx.get(uRef);
+        if ((ws.data()?['status'] ?? 'pending') != 'pending') throw Exception('Retrait deja traite');
+        final dispo = ((us.data()?['bonusCashback'] ?? 0) as num).toDouble();
+        if (montant > dispo) {
+          throw Exception('Cashback insuffisant (${dispo.toStringAsFixed(0)} F disponibles)');
+        }
+        tx.update(wRef, approuve);
+        tx.update(uRef, {
+          'bonus': FieldValue.increment(-montant),
+          'bonusCashback': FieldValue.increment(-montant),
+        });
       });
       return;
     }
-    // (le retrait est approuvé plus bas, après la vérification des filleuls actifs)
-    
-    // Calculer le nombre de filleuls à supprimer (1 filleul = 500 F)
-    final nbFilleuls = (amount / 500).floor();
-    if (nbFilleuls <= 0) return;
-    
-    // Récupérer les filleuls actifs du plus ancien au plus récent
-    final allRefs = await _db.collection('referrals')
+    final nb = (montant / 500).floor();
+    if (nb <= 0) throw Exception('Montant invalide');
+    if (nb > 240) throw Exception('Retrait trop important : a traiter en plusieurs fois');
+    final all = await _db.collection('referrals')
         .where('referrerId', isEqualTo: userId)
         .orderBy('createdAt', descending: false).get();
-    
-    final activeRefs = <dynamic>[];
-    for (final ref in allRefs.docs) {
-      final referredId = (ref.data()['referredId'] ?? '') as String;
-      if (referredId.isEmpty) continue;
-      final uSnap = await _db.collection('users').doc(referredId).get();
-      final vSnap = await _db.collection('vendeurs').doc(referredId).get();
-      final status = uSnap.exists ? (uSnap.data()?['planStatus'] ?? '') : (vSnap.data()?['planStatus'] ?? '');
-      if (status == 'active') activeRefs.add(ref);
-      if (activeRefs.length >= nbFilleuls) break;
+    final actifs = <DocumentReference>[];
+    for (final r in all.docs) {
+      final fid = (r.data()['referredId'] ?? '') as String;
+      if (fid.isEmpty) continue;
+      final u = await _db.collection('users').doc(fid).get();
+      final v = await _db.collection('vendeurs').doc(fid).get();
+      final st = u.exists ? (u.data()?['planStatus'] ?? '') : (v.data()?['planStatus'] ?? '');
+      if (st == 'active') actifs.add(r.reference);
+      if (actifs.length >= nb) break;
     }
-    
-    if (activeRefs.length < nbFilleuls) {
-      throw Exception('Pas assez de filleuls actifs (${activeRefs.length}/$nbFilleuls requis)');
+    if (actifs.length < nb) {
+      throw Exception('Pas assez de filleuls actifs (${actifs.length}/$nb requis)');
     }
-    
-    // Tout est vérifié : on approuve le retrait
-    await _db.collection('withdrawals').doc(id).update({'status': 'approved', 'approvedAt': FieldValue.serverTimestamp()});
-
-    // Supprimer les filleuls et leur bonusHistory
-    for (final ref in activeRefs) {
-      await _db.collection('referrals').doc(ref.id).delete();
-      final bonusSnap = await _db.collection('bonusHistory')
-          .where('userId', isEqualTo: userId)
-          .where('type', isEqualTo: 'referral').get();
-      if (bonusSnap.docs.isNotEmpty) await bonusSnap.docs.first.reference.delete();
-    }
-    
-    // Mettre à jour totalReferrals et déduire le bonus
-    final coll = await _getUserColl(userId);
-    await _db.collection(coll).doc(userId).update({
-      'totalReferrals': FieldValue.increment(-nbFilleuls),
-      'bonus': FieldValue.increment(-(nbFilleuls * 500).toDouble()),
-      'totalEarnings': FieldValue.increment(-(nbFilleuls * 500).toDouble()),
-      'bonusReferral': FieldValue.increment(-(nbFilleuls * 500).toDouble()),
+    final hist = await _db.collection('bonusHistory')
+        .where('userId', isEqualTo: userId)
+        .where('type', isEqualTo: 'referral').get();
+    final lignes = hist.docs.take(nb).map((d) => d.reference).toList();
+    final somme = (nb * 500).toDouble();
+    await _db.runTransaction((tx) async {
+      final ws = await tx.get(wRef);
+      final us = await tx.get(uRef);
+      if ((ws.data()?['status'] ?? 'pending') != 'pending') throw Exception('Retrait deja traite');
+      final dispo = ((us.data()?['bonusReferral'] ?? 0) as num).toDouble() - 500;
+      if (somme > dispo) {
+        throw Exception('Solde parrainage insuffisant (${dispo.toStringAsFixed(0)} F disponibles)');
+      }
+      tx.update(wRef, approuve);
+      for (final r in actifs) { tx.delete(r); }
+      for (final l in lignes) { tx.delete(l); }
+      tx.update(uRef, {
+        'totalReferrals': FieldValue.increment(-nb),
+        'bonus': FieldValue.increment(-somme),
+        'totalEarnings': FieldValue.increment(-somme),
+        'bonusReferral': FieldValue.increment(-somme),
+      });
     });
   }
 
   Future<void> adminRejectWithdrawal(String id, String userId, double amount) async {
-    await _db.collection('withdrawals').doc(id).update({'status': 'rejected', 'rejectedAt': FieldValue.serverTimestamp()});
+    final wRef = _db.collection('withdrawals').doc(id);
+    await _db.runTransaction((tx) async {
+      final ws = await tx.get(wRef);
+      if ((ws.data()?['status'] ?? 'pending') != 'pending') throw Exception('Retrait deja traite');
+      tx.update(wRef, {'status': 'rejected', 'rejectedAt': FieldValue.serverTimestamp()});
+    });
   }
 
   /// Parrainage validé : à l'activation du compte du filleul, on marque sa fiche de parrainage
