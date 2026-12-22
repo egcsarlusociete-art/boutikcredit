@@ -103,7 +103,7 @@ class FirestoreService {
       await _db.collection('notifications').add({
         'userId': vendeurId,
         'type': 'order',
-        'title': '\u0001F6CD\uFE0F Nouvelle commande !',
+        'title': '\u{1F6CD}\uFE0F Nouvelle commande !',
         'message': vendeurItems.length.toString() + ' article(s) : ' + itemNames,
         'read': false,
         'createdAt': FieldValue.serverTimestamp(),

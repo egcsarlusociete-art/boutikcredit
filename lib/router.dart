@@ -45,6 +45,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       final isLogin = state.matchedLocation == '/login' || state.matchedLocation == '/register';
       if (!isAuth && !isLogin) return '/login';
       if (isAuth && isLogin) return '/';
+      if (isAuth && state.matchedLocation.startsWith('/admin') && user.uid != kAdminUid) return '/';
       return null;
     },
     routes: [
