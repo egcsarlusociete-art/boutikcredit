@@ -152,20 +152,21 @@ class _AdminScreenState extends ConsumerState<AdminScreen> with SingleTickerProv
         });
     });
 
-  // ── IMAGES ──────────────────────────────────────────────────────
+  // ── IMAGES ──────────────────────────────────────────────────
   Widget _imagesTab() => StreamBuilder<List<ArticleModel>>(
     stream: _fs.allArticles(),
     builder: (ctx, snap) {
       if (snap.hasError) return _errWidget(snap.error);
       if (!snap.hasData) return _loadingWidget();
-      final articles = snap.data!.where((a) => a.imageUrl == null || a.imageUrl!.isEmpty).toList();
-      if (articles.isEmpty) return _emptyWidget('Tous les articles ont une image ✅');
+      bool ok(String? s) => s != null && s.isNotEmpty;
+      final articles = snap.data!.where((a) => !(ok(a.imageUrl) && ok(a.imageUrl2) && ok(a.imageUrl3))).toList();
+      if (articles.isEmpty) return _emptyWidget('Tous les articles ont au moins 3 images ✅');
       return ListView.separated(
         padding: const EdgeInsets.all(12), itemCount: articles.length,
         separatorBuilder: (_, __) => const SizedBox(height: 8),
         itemBuilder: (ctx, i) {
           final a = articles[i];
-          final ctrl = TextEditingController();
+          final c = [a.imageUrl, a.imageUrl2, a.imageUrl3, a.imageUrl4].map((u) => TextEditingController(text: u ?? '')).toList();
           return Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(color: EgcColors.bg2, borderRadius: EgcRadius.mdBorder, border: Border.all(color: EgcColors.line, width: 1.5)),
@@ -173,13 +174,17 @@ class _AdminScreenState extends ConsumerState<AdminScreen> with SingleTickerProv
               Text(a.name, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
               Text('${a.shopName} · ${fmtPrice(a.price)}', style: const TextStyle(fontSize: 12, color: EgcColors.ink3)),
               const SizedBox(height: 8),
-              EgcTextField(label: 'URL image', hint: 'https://...', controller: ctrl),
+              EgcTextField(label: 'Lien photo 1 (obligatoire)', hint: 'https://...', controller: c[0]),
+              EgcTextField(label: 'Lien photo 2 (obligatoire)', hint: 'https://...', controller: c[1]),
+              EgcTextField(label: 'Lien photo 3 (obligatoire)', hint: 'https://...', controller: c[2]),
+              EgcTextField(label: 'Lien photo 4 (facultatif)', hint: 'https://...', controller: c[3]),
               const SizedBox(height: 8),
-              _aBtn('Enregistrer image', EgcColors.primary, () async {
-                if (ctrl.text.trim().isNotEmpty) {
-                  await _fs.adminUpdateArticle(a.id, {'imageUrl': ctrl.text.trim(), 'status': 'published'});
-                  if (context.mounted) showSnack(context, '✅ Image ajoutée');
-                }
+              _aBtn('Enregistrer les images', EgcColors.primary, () async {
+                final u = c.map((t) => t.text.trim()).toList();
+                if (u.take(3).any((s) => !s.startsWith('http'))) { showSnack(context, 'Les liens 1, 2 et 3 sont obligatoires (https://...)', isError: true); return; }
+                if (u[3].isNotEmpty && !u[3].startsWith('http')) { showSnack(context, 'Le lien 4 est invalide', isError: true); return; }
+                await _fs.adminUpdateArticle(a.id, {'imageUrl': u[0], 'imageUrl2': u[1], 'imageUrl3': u[2], if (u[3].isNotEmpty) 'imageUrl4': u[3], 'status': 'published'});
+                if (context.mounted) showSnack(context, '✅ Images enregistrées');
               }),
             ]),
           );
