@@ -206,19 +206,78 @@ class FirestoreService {
   Future<void> adminUpdateArticle(String id, Map<String, dynamic> data) =>
       _db.collection('articles').doc(id).update({...data, 'updatedAt': FieldValue.serverTimestamp()});
 
-  Future<void> adminUpdateOrderStatus(String id, String status) {
+  /// Plafond de cashback par article (en %), identique au formulaire vendeur.
+  static const double _cashbackMax = 3;
+
+  double _cashbackFrom(dynamic items) {
+    var total = 0.0;
+    for (final it in (items as List? ?? const [])) {
+      final m = Map<String, dynamic>.from(it as Map);
+      final cb = ((m['cb'] ?? 3) as num).toDouble().clamp(0.0, _cashbackMax).toDouble();
+      final prix = ((m['price'] ?? 0) as num).toDouble();
+      total += prix * ((m['qty'] ?? 1) as num).toInt() * cb / 100;
+    }
+    return total;
+  }
+
+  Future<void> adminUpdateOrderStatus(String id, String status) async {
     final dateField = {
       'processing': 'processingAt',
       'shipped': 'shippedAt',
       'delivered': 'deliveredAt',
       'cancelled': 'cancelledAt',
     }[status];
-    final updates = <String, dynamic>{
-      'status': status,
-      'updatedAt': FieldValue.serverTimestamp(),
-    };
-    if (dateField != null) updates[dateField] = FieldValue.serverTimestamp();
-    return _db.collection('orders').doc(id).update(updates);
+    final oRef = _db.collection('orders').doc(id);
+    final pre = (await oRef.get()).data();
+    if (pre == null) throw Exception('Commande introuvable');
+    final uid = (pre['userId'] ?? '').toString();
+    final uRef = _db.collection(await _getUserColl(uid)).doc(uid);
+    final retour = <DocumentReference, int>{};
+    for (final it in (pre['items'] as List? ?? const [])) {
+      final m = Map<String, dynamic>.from(it as Map);
+      final aid = (m['id'] ?? '').toString();
+      if (aid.isEmpty) continue;
+      final ref = _db.collection('articles').doc(aid);
+      retour[ref] = (retour[ref] ?? 0) + ((m['qty'] ?? 1) as num).toInt();
+    }
+    await _db.runTransaction((tx) async {
+      final os = await tx.get(oRef);
+      final o = os.data();
+      if (o == null) throw Exception('Commande introuvable');
+      final cur = (o['status'] ?? 'pending').toString();
+      if (cur == status) throw Exception('Commande deja au statut demande');
+      if (cur == 'delivered' || cur == 'cancelled') throw Exception('Commande deja cloturee');
+      final existants = <DocumentReference>[];
+      if (status == 'cancelled') {
+        for (final r in retour.keys) {
+          if ((await tx.get(r)).exists) existants.add(r);
+        }
+      }
+      final maj = <String, dynamic>{'status': status, 'updatedAt': FieldValue.serverTimestamp()};
+      if (dateField != null) maj[dateField] = FieldValue.serverTimestamp();
+      if (status == 'delivered') {
+        final cb = _cashbackFrom(o['items']);
+        final oid = (o['orderId'] ?? '').toString();
+        maj['cashbackEarned'] = cb;
+        if (cb > 0) {
+          tx.update(uRef, {
+            'bonus': FieldValue.increment(cb),
+            'totalEarnings': FieldValue.increment(cb),
+            'cashbacks': FieldValue.increment(cb),
+            'bonusCashback': FieldValue.increment(cb),
+          });
+          tx.set(_db.collection('bonusHistory').doc(), {
+            'userId': uid, 'type': 'cashback', 'amount': cb,
+            'label': 'Cashback commande ${oid.length >= 12 ? oid.substring(0, 12) : oid}',
+            'createdAt': FieldValue.serverTimestamp(),
+          });
+        }
+      }
+      for (final r in existants) {
+        tx.update(r, {'stock': FieldValue.increment(retour[r] ?? 0)});
+      }
+      tx.update(oRef, maj);
+    });
   }
 
   Future<void> adminApproveWithdrawal(String id, String userId, double amount) async {

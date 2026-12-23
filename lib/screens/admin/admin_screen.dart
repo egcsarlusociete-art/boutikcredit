@@ -843,7 +843,12 @@ class _AdminScreenState extends ConsumerState<AdminScreen> with SingleTickerProv
             style: ElevatedButton.styleFrom(backgroundColor: EgcColors.bg3, padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6), minimumSize: Size.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap, shape: RoundedRectangleBorder(borderRadius: EgcRadius.smBorder)),
             child: Text(labels[s] ?? s, style: const TextStyle(fontSize: 11, color: EgcColors.ink3))));
         return Padding(padding: const EdgeInsets.only(right: 6), child: _aBtn(labels[s] ?? s, statusColor(s), () async {
-          await _fs.adminUpdateOrderStatus(o.id, s);
+          try {
+            await _fs.adminUpdateOrderStatus(o.id, s);
+          } catch (e) {
+            if (context.mounted) showSnack(context, '$e'.replaceFirst('Exception: ', ''), isError: true);
+            return;
+          }
           final msgs = {
             'processing': 'Votre commande #${o.orderId.substring(0,8)} est en cours de préparation 📦',
             'shipped': 'Votre commande #${o.orderId.substring(0,8)} est en cours de livraison 🚚',
@@ -861,15 +866,15 @@ class _AdminScreenState extends ConsumerState<AdminScreen> with SingleTickerProv
           // Notification au vendeur pour confirmation paiement
           if (s == 'processing') {
             // Récupérer vendeurIds depuis les articles
-            final shopNames = o.items.map((i) => i.shop).toSet();
-            for (final shopName in shopNames) {
-              final vendeurItems = o.items.where((i) => i.shop == shopName).toList();
-              // Trouver vendeurId via l'article
-              final articleSnap = await FirebaseFirestore.instance.collection('articles')
-                  .where('shopName', isEqualTo: shopName).limit(1).get();
-              if (articleSnap.docs.isEmpty) continue;
-              final vendeurId = articleSnap.docs.first.data()['vendeurId'] ?? '';
-              if (vendeurId.isEmpty) continue;
+            final parVendeur = <String, List<OrderItem>>{};
+            for (final it in o.items) {
+              final art = await FirebaseFirestore.instance.collection('articles').doc(it.id).get();
+              final vid = (art.data()?['vendeurId'] ?? '').toString();
+              if (vid.isNotEmpty) parVendeur.putIfAbsent(vid, () => []).add(it);
+            }
+            for (final e in parVendeur.entries) {
+              final vendeurId = e.key;
+              final vendeurItems = e.value;
               final montant = vendeurItems.fold(0.0, (s, i) => s + i.total);
               final itemNames = vendeurItems.map((i) => i.name).take(2).join(', ');
               // Créer demande de confirmation dans vendor_receipts
@@ -891,37 +896,37 @@ class _AdminScreenState extends ConsumerState<AdminScreen> with SingleTickerProv
               });
             }
           }
-          // Cashback crédité à la livraison
-          if (s == 'delivered' && o.cashbackEarned > 0) {
-            final userSnap = await FirebaseFirestore.instance.collection('users').doc(o.userId).get();
-            final userColl = userSnap.exists ? 'users' : 'vendeurs';
-            await FirebaseFirestore.instance.collection(userColl).doc(o.userId).update({
-              'bonus': FieldValue.increment(o.cashbackEarned),
-              'totalEarnings': FieldValue.increment(o.cashbackEarned),
-              'cashbacks': FieldValue.increment(o.cashbackEarned),
-              'bonusCashback': FieldValue.increment(o.cashbackEarned),
-            });
-            await FirebaseFirestore.instance.collection('bonusHistory').add({
-              'userId': o.userId, 'type': 'cashback', 'amount': o.cashbackEarned,
-              'label': 'Cashback commande ${o.orderId.substring(0, 12)}',
-              'createdAt': FieldValue.serverTimestamp(),
-            });
-          }
-          // Notification cashback à la livraison
-          if (s == 'delivered' && o.cashbackEarned > 0) {
-            await FirebaseFirestore.instance.collection('notifications').add({
-              'userId': o.userId, 'type': 'cashback', 'read': false,
-              'title': 'Votre Cashback est disponible ! 💰',
-              'message': 'Dès la réception de votre article à votre lieu de livraison, '
-                  'rendez-vous dans votre espace pour effectuer une demande de retrait '
-                  'de votre Cashback de ${fmtPrice(o.cashbackEarned)} F CFA. '
-                  'Le livreur vous remettra la somme en main propre.',
-              'createdAt': FieldValue.serverTimestamp(),
-            });
+          // Notification cashback (le credit lui-meme est fait par le service, en transaction)
+          if (s == 'delivered') {
+            final oSnap = await FirebaseFirestore.instance.collection('orders').doc(o.id).get();
+            final fait = ((oSnap.data()?['cashbackEarned'] ?? 0) as num).toDouble();
+            if (fait > 0) {
+              await FirebaseFirestore.instance.collection('notifications').add({
+                'userId': o.userId, 'type': 'cashback', 'read': false,
+                'title': 'Votre Cashback est disponible ! 💰',
+                'message': 'Dès la réception de votre article à votre lieu de livraison, '
+                    'rendez-vous dans votre espace pour effectuer une demande de retrait '
+                    'de votre Cashback de ${fmtPrice(fait)} F CFA. '
+                    'Le livreur vous remettra la somme en main propre.',
+                'createdAt': FieldValue.serverTimestamp(),
+              });
+            }
           }
         }));
       }),
-      _aBtn('Annuler', EgcColors.err, () => _fs.adminUpdateOrderStatus(o.id, 'cancelled')),
+      _aBtn('Annuler', EgcColors.err, () async {
+        try {
+          await _fs.adminUpdateOrderStatus(o.id, 'cancelled');
+          await FirebaseFirestore.instance.collection('notifications').add({
+            'userId': o.userId, 'type': 'order', 'read': false,
+            'title': 'Commande mise à jour',
+            'message': 'Votre commande #${o.orderId.substring(0,8)} a été annulée ❌',
+            'createdAt': FieldValue.serverTimestamp(),
+          });
+        } catch (e) {
+          if (context.mounted) showSnack(context, '$e'.replaceFirst('Exception: ', ''), isError: true);
+        }
+      }),
     ]));
   }
 
