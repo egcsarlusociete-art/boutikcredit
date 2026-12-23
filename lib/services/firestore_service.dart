@@ -280,6 +280,54 @@ class FirestoreService {
     });
   }
 
+  /// Supprime une commande : reprend le cashback (si livree), restitue le stock, retire la commande.
+  /// Tout se fait en une transaction. Retourne le cashback repris.
+  Future<double> adminDeleteOrder(String id) async {
+    final oRef = _db.collection('orders').doc(id);
+    final pre = (await oRef.get()).data();
+    if (pre == null) throw Exception('Commande introuvable');
+    final uid = (pre['userId'] ?? '').toString();
+    final uRef = _db.collection(await _getUserColl(uid)).doc(uid);
+    final oid = (pre['orderId'] ?? '').toString();
+    final label = 'Cashback commande ${oid.length >= 12 ? oid.substring(0, 12) : oid}';
+    final hist = await _db.collection('bonusHistory').where('userId', isEqualTo: uid).get();
+    final lignes = hist.docs.where((d) => d.data()['label'] == label).map((d) => d.reference).toList();
+    final retour = <DocumentReference, int>{};
+    for (final it in (pre['items'] as List? ?? const [])) {
+      final m = Map<String, dynamic>.from(it as Map);
+      final aid = (m['id'] ?? '').toString();
+      if (aid.isEmpty) continue;
+      final ref = _db.collection('articles').doc(aid);
+      retour[ref] = (retour[ref] ?? 0) + ((m['qty'] ?? 1) as num).toInt();
+    }
+    var repris = 0.0;
+    await _db.runTransaction((tx) async {
+      final o = (await tx.get(oRef)).data();
+      if (o == null) throw Exception('Commande deja supprimee');
+      final st = (o['status'] ?? 'pending').toString();
+      final existants = <DocumentReference>[];
+      if (st != 'cancelled') {
+        for (final r in retour.keys) {
+          if ((await tx.get(r)).exists) existants.add(r);
+        }
+      }
+      final cb = st == 'delivered' ? ((o['cashbackEarned'] ?? 0) as num).toDouble() : 0.0;
+      final majUser = <String, dynamic>{'totalOrders': FieldValue.increment(-1)};
+      if (cb > 0) {
+        majUser['bonus'] = FieldValue.increment(-cb);
+        majUser['totalEarnings'] = FieldValue.increment(-cb);
+        majUser['cashbacks'] = FieldValue.increment(-cb);
+        majUser['bonusCashback'] = FieldValue.increment(-cb);
+      }
+      tx.update(uRef, majUser);
+      for (final l in lignes) { tx.delete(l); }
+      for (final r in existants) { tx.update(r, {'stock': FieldValue.increment(retour[r] ?? 0)}); }
+      tx.delete(oRef);
+      repris = cb;
+    });
+    return repris;
+  }
+
   Future<void> adminApproveWithdrawal(String id, String userId, double amount) async {
     final wRef = _db.collection('withdrawals').doc(id);
     final w = (await wRef.get()).data();

@@ -643,46 +643,20 @@ class _AdminScreenState extends ConsumerState<AdminScreen> with SingleTickerProv
                 child: _deleteBtn(() async {
                   final ok = await _confirmDelete(context, '#' + o.orderId);
                   if (ok == true) {
-                    // Déduire le cashback seulement si commande livrée
-                    final cashback = o.cashbackEarned;
-                    final uSnap = await FirebaseFirestore.instance.collection('users').doc(o.userId).get();
-                    final coll = uSnap.exists ? 'users' : 'vendeurs';
-                    if (o.status == 'delivered' && cashback > 0) {
-                      await FirebaseFirestore.instance.collection(coll).doc(o.userId).update({
-                        'bonus': FieldValue.increment(-cashback),
-                        'totalEarnings': FieldValue.increment(-cashback),
-                        'cashbacks': FieldValue.increment(-cashback),
-                        'bonusCashback': FieldValue.increment(-cashback),
+                    try {
+                      final cashback = await _fs.adminDeleteOrder(o.id);
+                      await FirebaseFirestore.instance.collection('notifications').add({
+                        'userId': o.userId,
+                        'type': 'order',
+                        'title': 'Commande annulée ❌',
+                        'message': 'Votre commande #' + o.orderId + ' a été annulée.' + (cashback > 0 ? ' Le cashback de ' + fmtPrice(cashback) + ' a été retiré de votre bonus.' : ''),
+                        'read': false,
+                        'createdAt': FieldValue.serverTimestamp(),
                       });
+                      if (context.mounted) showSnack(context, 'Commande supprimee');
+                    } catch (e) {
+                      if (context.mounted) showSnack(context, '$e'.replaceFirst('Exception: ', ''), isError: true);
                     }
-                    await FirebaseFirestore.instance.collection(coll).doc(o.userId).update({
-                      'totalOrders': FieldValue.increment(-1),
-                    });
-                    // Supprimer bonusHistory lié
-                    final bonusSnap = await FirebaseFirestore.instance.collection('bonusHistory')
-                        .where('userId', isEqualTo: o.userId).get();
-                    final targetLabel = 'Cashback commande ' + o.orderId.substring(0, 12);
-                    for (final b in bonusSnap.docs) {
-                      if ((b.data() as Map)['label'] == targetLabel) await b.reference.delete();
-                    }
-                    // Réajouter le stock des articles annulés
-                    for (final item in o.items) {
-                      await FirebaseFirestore.instance.collection('articles').doc(item.id).update({
-                        'stock': FieldValue.increment(item.qty),
-                      });
-                    }
-                    // Supprimer la commande
-                    await FirebaseFirestore.instance.collection('orders').doc(o.id).delete();
-                    // Notifier l'utilisateur
-                    await FirebaseFirestore.instance.collection('notifications').add({
-                      'userId': o.userId,
-                      'type': 'order',
-                      'title': 'Commande annulée ❌',
-                      'message': 'Votre commande #' + o.orderId + ' a été annulée.' + (o.status == 'delivered' && cashback > 0 ? ' Le cashback de ' + fmtPrice(cashback) + ' a été retiré de votre bonus.' : ''),
-                      'read': false,
-                      'createdAt': FieldValue.serverTimestamp(),
-                    });
-                    if (context.mounted) showSnack(context, 'Commande supprimee');
                   }
                 })),
               ]),
