@@ -203,8 +203,16 @@ class FirestoreService {
         .where((w) => w.deletedByAdmin != true)
         .toList());
 
-  Future<void> adminUpdateArticle(String id, Map<String, dynamic> data) =>
-      _db.collection('articles').doc(id).update({...data, 'updatedAt': FieldValue.serverTimestamp()});
+  Future<void> adminUpdateArticle(String id, Map<String, dynamic> data) async {
+    final maj = <String, dynamic>{...data, 'updatedAt': FieldValue.serverTimestamp()};
+    final ref = _db.collection('articles').doc(id);
+    if (data['status'] == 'published') {
+      // Un article vendeur n'a que "qty" : on l'initialise en "stock" pour qu'il apparaisse en boutique
+      final a = (await ref.get()).data();
+      if (a != null && a['stock'] == null) maj['stock'] = ((a['qty'] ?? 1) as num).toInt();
+    }
+    await ref.update(maj);
+  }
 
   /// Plafond de cashback par article (en %), identique au formulaire vendeur.
   static const double _cashbackMax = 3;
