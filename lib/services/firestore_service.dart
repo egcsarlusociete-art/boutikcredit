@@ -215,7 +215,7 @@ class FirestoreService {
       final m = Map<String, dynamic>.from(it as Map);
       final cb = ((m['cb'] ?? 3) as num).toDouble().clamp(0.0, _cashbackMax).toDouble();
       final prix = ((m['price'] ?? 0) as num).toDouble();
-      total += prix * ((m['qty'] ?? 1) as num).toInt() * cb / 100;
+      total += (prix * ((m['qty'] ?? 1) as num).toInt() * cb / 100).roundToDouble();
     }
     return total;
   }
@@ -344,7 +344,7 @@ class FirestoreService {
     await _db.runTransaction((tx) async {
       final o = (await tx.get(oRef)).data();
       if (o == null || o['modificationRequest'] == null) throw Exception('Demande deja traitee');
-      if ((o['status'] ?? 'pending').toString() != 'pending') {
+      if ((o['status'] ?? 'confirmed').toString() != 'confirmed') {
         throw Exception('Commande deja en preparation : modification impossible');
       }
       final n = (await tx.get(nRef)).data();
@@ -360,6 +360,7 @@ class FirestoreService {
         'id': newId, 'articleId': newId, 'name': n['name'] ?? '',
         'price': ((n['price'] ?? 0) as num).toDouble(),
         'shop': n['shopName'] ?? '', 'cb': cb,
+        'vendeurId': n['vendeurId'] ?? '', 'img': n['imageUrl'],
       };
       final sousTotal = items.fold<double>(
           0.0, (s, it) => s + ((it['price'] ?? 0) as num).toDouble() * ((it['qty'] ?? 1) as num).toInt());
