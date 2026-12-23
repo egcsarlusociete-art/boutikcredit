@@ -70,44 +70,63 @@ class FirestoreService {
     final perPayment = paymentPlan == 'daily'
         ? (subtotal / 100).ceil().toDouble()
         : (subtotal / 15).ceil().toDouble();
-    await _db.collection('orders').add({
-      'orderId': orderId,
-      'userId': userId,
-      'items': items.map((i) => i.toMap()).toList(),
-      'subtotal': subtotal,
-      'cashbackEarned': cashback,
-      'paymentPlan': paymentPlan,
-      'paymentAmount': perPayment,
-      'paymentMethod': paymentMethod,
-      'paymentPhone': paymentPhone,
-      'delivery': delivery.toMap(),
-      'status': 'confirmed',
-      'estimatedDelivery': DateTime.now().add(const Duration(hours: 48)).toIso8601String(),
-      'createdAt': FieldValue.serverTimestamp(),
-    });
     final coll = await _getUserColl(userId);
-    await _db.collection(coll).doc(userId).update({
-      'totalOrders': FieldValue.increment(1),
-    });
-    // Deduire le stock de chaque article commande
-    for (final item in items) {
-      await _db.collection('articles').doc(item.articleId).update({
-        'stock': FieldValue.increment(-item.qty),
-      });
+    final oRef = _db.collection('orders').doc();
+    // Quantite totale demandee par article (un meme article peut etre repete)
+    final qte = <String, int>{};
+    for (final i in items) {
+      qte[i.articleId] = (qte[i.articleId] ?? 0) + i.qty;
     }
-    // Notifier chaque vendeur
-    final vendeurIds = items.map((i) => i.vendeurId).toSet();
-    for (final vendeurId in vendeurIds) {
-      final vendeurItems = items.where((i) => i.vendeurId == vendeurId).toList();
-      final itemNames = vendeurItems.map((i) => i.name).take(2).join(', ');
-      await _db.collection('notifications').add({
-        'userId': vendeurId,
-        'type': 'order',
-        'title': '\u{1F6CD}\uFE0F Nouvelle commande !',
-        'message': vendeurItems.length.toString() + ' article(s) : ' + itemNames,
-        'read': false,
+    await _db.runTransaction((tx) async {
+      final refs = {for (final id in qte.keys) id: _db.collection('articles').doc(id)};
+      final snaps = <String, Map<String, dynamic>?>{};
+      for (final e in refs.entries) {
+        snaps[e.key] = (await tx.get(e.value)).data();
+      }
+      for (final e in qte.entries) {
+        final a = snaps[e.key];
+        if (a == null || a['status'] != 'published') throw Exception('Un article du panier est indisponible');
+        final stock = a['stock'];
+        if (stock is num && stock < e.value) {
+          throw Exception('Stock insuffisant pour "${a['name']}" : ${stock.toInt()} restant(s)');
+        }
+      }
+      tx.set(oRef, {
+        'orderId': orderId,
+        'userId': userId,
+        'items': items.map((i) => i.toMap()).toList(),
+        'subtotal': subtotal,
+        'cashbackEarned': cashback,
+        'paymentPlan': paymentPlan,
+        'paymentAmount': perPayment,
+        'paymentMethod': paymentMethod,
+        'paymentPhone': paymentPhone,
+        'delivery': delivery.toMap(),
+        'status': 'confirmed',
+        'estimatedDelivery': DateTime.now().add(const Duration(hours: 48)).toIso8601String(),
         'createdAt': FieldValue.serverTimestamp(),
       });
+      tx.update(_db.collection(coll).doc(userId), {'totalOrders': FieldValue.increment(1)});
+      for (final e in qte.entries) {
+        tx.update(refs[e.key]!, {'stock': FieldValue.increment(-e.value)});
+      }
+    });
+    // Notifier chaque vendeur (apres la commande, hors transaction)
+    final vendeurIds = items.map((i) => i.vendeurId).toSet();
+    for (final vendeurId in vendeurIds) {
+      if (vendeurId.isEmpty) continue;
+      final vendeurItems = items.where((i) => i.vendeurId == vendeurId).toList();
+      final itemNames = vendeurItems.map((i) => i.name).take(2).join(', ');
+      try {
+        await _db.collection('notifications').add({
+          'userId': vendeurId,
+          'type': 'order',
+          'title': '\u{1F6CD}\uFE0F Nouvelle commande !',
+          'message': vendeurItems.length.toString() + ' article(s) : ' + itemNames,
+          'read': false,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      } catch (_) {}
     }
     return orderId;
   }
