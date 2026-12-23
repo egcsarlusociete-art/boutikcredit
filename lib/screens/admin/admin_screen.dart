@@ -18,6 +18,8 @@ class AdminScreen extends ConsumerStatefulWidget {
   ConsumerState<AdminScreen> createState() => _AdminScreenState();
 }
 
+final _imgCtrls = <String, List<TextEditingController>>{};
+
 class _AdminScreenState extends ConsumerState<AdminScreen> with SingleTickerProviderStateMixin {
   late TabController _tabs;
   final _fs = FirestoreService();
@@ -166,7 +168,7 @@ class _AdminScreenState extends ConsumerState<AdminScreen> with SingleTickerProv
         separatorBuilder: (_, __) => const SizedBox(height: 8),
         itemBuilder: (ctx, i) {
           final a = articles[i];
-          final c = [a.imageUrl, a.imageUrl2, a.imageUrl3, a.imageUrl4].map((u) => TextEditingController(text: u ?? '')).toList();
+          final c = _imgCtrls.putIfAbsent(a.id, () => [a.imageUrl, a.imageUrl2, a.imageUrl3, a.imageUrl4].map((u) => TextEditingController(text: u ?? '')).toList());
           return Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(color: EgcColors.bg2, borderRadius: EgcRadius.mdBorder, border: Border.all(color: EgcColors.line, width: 1.5)),
