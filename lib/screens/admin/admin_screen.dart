@@ -587,31 +587,8 @@ class _AdminScreenState extends ConsumerState<AdminScreen> with SingleTickerProv
                     const SizedBox(height: 8),
                     Row(children: [
                       Expanded(child: _aBtn('Valider', EgcColors.ok, () async {
-                        // Mettre à jour les articles de la commande
-                        final orderDoc = await FirebaseFirestore.instance.collection('orders').doc(o.id).get();
-                        final items = ((orderDoc.data() as Map?)!['items'] as List?) ?? [];
-                        if (items.isNotEmpty) {
-                          final newPrice = (o.modificationRequest?['newItemPrice'] ?? 0).toDouble();
-                          items[0] = {
-                            ...Map<String, dynamic>.from(items[0]),
-                            'name': o.modificationRequest?['newItemName'] ?? '',
-                            'price': newPrice,
-                            'articleId': o.modificationRequest?['newItemId'] ?? '',
-                            'id': o.modificationRequest?['newItemId'] ?? '',
-                          };
-                          // Recalcul direct a partir des articles a jour (au lieu d'un differentiel
-                          // fragile) pour eviter tout desync entre le prix affiche et le Total/cashback.
-                          final newSubtotal = items.fold<double>(
-                            0.0, (s, it) => s + ((it['price'] ?? 0).toDouble() * (it['qty'] ?? 1).toInt()));
-                          final newCashback = items.fold<double>(
-                            0.0, (s, it) => s + ((it['price'] ?? 0).toDouble() * (it['qty'] ?? 1).toInt() * (it['cb'] ?? 3).toDouble() / 100));
-                          await FirebaseFirestore.instance.collection('orders').doc(o.id).update({
-                            'items': items,
-                            'subtotal': newSubtotal,
-                            'cashbackEarned': newCashback,
-                            'modificationValidated': true,
-                            'modificationRequest': FieldValue.delete(),
-                          });
+                        try {
+                          await _fs.adminValidateModification(o.id);
                           await FirebaseFirestore.instance.collection('notifications').add({
                             'userId': o.userId, 'type': 'order', 'read': false,
                             'title': 'Modification acceptée ✅',
@@ -619,6 +596,8 @@ class _AdminScreenState extends ConsumerState<AdminScreen> with SingleTickerProv
                             'createdAt': FieldValue.serverTimestamp(),
                           });
                           if (context.mounted) showSnack(context, 'Modification validée');
+                        } catch (e) {
+                          if (context.mounted) showSnack(context, '$e'.replaceFirst('Exception: ', ''), isError: true);
                         }
                       })),
                       const SizedBox(width: 8),

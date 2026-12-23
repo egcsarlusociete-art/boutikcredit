@@ -328,6 +328,51 @@ class FirestoreService {
     return repris;
   }
 
+  /// Valide un remplacement d'article : prix, boutique et cashback sont relus dans l'article reel.
+  Future<void> adminValidateModification(String orderId) async {
+    final oRef = _db.collection('orders').doc(orderId);
+    final pre = (await oRef.get()).data();
+    final req = pre?['modificationRequest'];
+    if (pre == null || req is! Map) throw Exception('Aucune demande de modification');
+    final newId = (req['newItemId'] ?? '').toString();
+    if (newId.isEmpty) throw Exception('Article de remplacement invalide');
+    final nRef = _db.collection('articles').doc(newId);
+    final liste = (pre['items'] as List? ?? const []);
+    if (liste.isEmpty) throw Exception('Commande sans article');
+    final oldId = ((liste[0] as Map)['id'] ?? '').toString();
+    final oldRef = oldId.isEmpty ? null : _db.collection('articles').doc(oldId);
+    await _db.runTransaction((tx) async {
+      final o = (await tx.get(oRef)).data();
+      if (o == null || o['modificationRequest'] == null) throw Exception('Demande deja traitee');
+      if ((o['status'] ?? 'pending').toString() != 'pending') {
+        throw Exception('Commande deja en preparation : modification impossible');
+      }
+      final n = (await tx.get(nRef)).data();
+      if (n == null || n['status'] != 'published') throw Exception('Article de remplacement indisponible');
+      final ancien = oldRef == null ? null : await tx.get(oldRef);
+      final items = (o['items'] as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      final qty = ((items[0]['qty'] ?? 1) as num).toInt();
+      final stock = n['stock'];
+      if (stock is num && stock < qty) throw Exception('Stock insuffisant pour le nouvel article');
+      final cb = ((n['cashback'] ?? 3) as num).toDouble().clamp(0.0, _cashbackMax).toDouble();
+      items[0] = {
+        ...items[0],
+        'id': newId, 'articleId': newId, 'name': n['name'] ?? '',
+        'price': ((n['price'] ?? 0) as num).toDouble(),
+        'shop': n['shopName'] ?? '', 'cb': cb,
+      };
+      final sousTotal = items.fold<double>(
+          0.0, (s, it) => s + ((it['price'] ?? 0) as num).toDouble() * ((it['qty'] ?? 1) as num).toInt());
+      tx.update(oRef, {
+        'items': items, 'subtotal': sousTotal, 'cashbackEarned': _cashbackFrom(items),
+        'modificationValidated': true, 'modificationRequest': FieldValue.delete(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+      if (stock is num) tx.update(nRef, {'stock': FieldValue.increment(-qty)});
+      if (ancien != null && ancien.exists) tx.update(oldRef!, {'stock': FieldValue.increment(qty)});
+    });
+  }
+
   Future<void> adminApproveWithdrawal(String id, String userId, double amount) async {
     final wRef = _db.collection('withdrawals').doc(id);
     final w = (await wRef.get()).data();
