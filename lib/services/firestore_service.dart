@@ -247,6 +247,19 @@ class FirestoreService {
     return total;
   }
 
+  Future<void> _verifierPrix(dynamic items) async {
+    for (final it in (items as List? ?? const [])) {
+      final m = Map<String, dynamic>.from(it as Map);
+      final aid = (m['id'] ?? '').toString();
+      if (aid.isEmpty) continue;
+      final a = (await _db.collection('articles').doc(aid).get()).data();
+      if (a == null) continue;
+      final reel = ((a['price'] ?? 0) as num).toDouble();
+      final cmd = ((m['price'] ?? 0) as num).toDouble();
+      if ((reel - cmd).abs() > 0.5) throw Exception('Prix suspect pour "${m['name']}" : commande ${cmd.toInt()} F, catalogue ${reel.toInt()} F. Verifiez avant de continuer.');
+    }
+  }
+
   Future<void> adminUpdateOrderStatus(String id, String status) async {
     final dateField = {
       'processing': 'processingAt',
@@ -258,6 +271,7 @@ class FirestoreService {
     final pre = (await oRef.get()).data();
     if (pre == null) throw Exception('Commande introuvable');
     final uid = (pre['userId'] ?? '').toString();
+    if (status != 'cancelled') await _verifierPrix(pre['items']);
     final uRef = _db.collection(await _getUserColl(uid)).doc(uid);
     final retour = <DocumentReference, int>{};
     for (final it in (pre['items'] as List? ?? const [])) {
