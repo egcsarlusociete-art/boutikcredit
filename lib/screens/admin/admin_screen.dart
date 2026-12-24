@@ -568,7 +568,7 @@ class _AdminScreenState extends ConsumerState<AdminScreen> with SingleTickerProv
                         Icon(confirmed == total ? Icons.check_circle : Icons.pending,
                           size: 14, color: confirmed == total ? EgcColors.ok : EgcColors.gold),
                         const SizedBox(width: 4),
-                        Text(confirmed == total ? '✅ Encaissé par le vendeur' : '⏳ En attente confirmation vendeur',
+                        Text(confirmed == total ? '✅ Encaissé par le vendeur' : '⏳ En attente : $confirmed/$total vendeurs ont confirmé',
                           style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700,
                             color: confirmed == total ? EgcColors.ok : EgcColors.gold)),
                       ]),
