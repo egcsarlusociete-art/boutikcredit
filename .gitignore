@@ -48,3 +48,6 @@ android/app/boutikcredit.jks
 android/app/boutikcredit.jks.old
 android/app/boutikcredit-release.jks
 android/app/build/
+
+.firebase/
+boutikcredit_web.zip

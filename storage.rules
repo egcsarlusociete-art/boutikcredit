@@ -1,3 +1,4 @@
+// ANCIENNE COPIE - NON UTILISEE. Les regles actives sont publiees a la main dans la console Firebase et partagees avec une autre application.
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
